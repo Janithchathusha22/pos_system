@@ -1,0 +1,114 @@
+import { Head, useForm, usePage } from '@inertiajs/react';
+import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
+import { useT } from '../../lib/i18n';
+
+export default function ShopSettings({ settings, featureLabels }) {
+    const { t } = useT();
+    const { auth, locales } = usePage().props;
+    const isOwner = auth.user.roles.includes('owner');
+    const form = useForm({
+        name: settings.name,
+        phone: settings.phone ?? '',
+        vat_number: settings.vat_number ?? '',
+        default_locale: settings.default_locale,
+        vat_rate: settings.vat_rate,
+        sscl_rate: settings.sscl_rate,
+        service_charge_rate: settings.service_charge_rate,
+        prices_include_tax: settings.prices_include_tax,
+        receipt_width: settings.receipt_width,
+        receipt_header: settings.receipt_header ?? { en: '', si: '', ta: '' },
+        receipt_footer: settings.receipt_footer ?? { en: '', si: '', ta: '' },
+        features: settings.features ?? [],
+    });
+    const { data, setData, errors } = form;
+
+    const toggleFeature = (feature) =>
+        setData('features', data.features.includes(feature) ? data.features.filter((f) => f !== feature) : [...data.features, feature]);
+
+    return (
+        <>
+            <Head title={t('Shop Settings')} />
+            <PageHeader title={t('Shop Settings')} subtitle={`${t('Industry preset')}: ${t(settings.industry)}`} />
+            <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put('/settings/shop', { preserveScroll: true });
+                }}
+            >
+                <fieldset disabled={!isOwner} className="space-y-4">
+                    <Card title={t('Shop profile')}>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Field label={t('Shop name')} error={errors.name}>
+                                <Input value={data.name} onChange={(e) => setData('name', e.target.value)} />
+                            </Field>
+                            <Field label={t('Phone')}>
+                                <Input value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
+                            </Field>
+                            <Field label={t('VAT registration no.')}>
+                                <Input value={data.vat_number} onChange={(e) => setData('vat_number', e.target.value)} />
+                            </Field>
+                            <Field label={t('Default language')}>
+                                <Select value={data.default_locale} onChange={(e) => setData('default_locale', e.target.value)}>
+                                    {Object.entries(locales).map(([code, label]) => (
+                                        <option key={code} value={code}>
+                                            {label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                        </div>
+                    </Card>
+
+                    <Card title={t('Taxes & charges (LKR)')}>
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <Field label={`${t('VAT')} %`} error={errors.vat_rate}>
+                                <Input type="number" step="any" value={data.vat_rate} onChange={(e) => setData('vat_rate', e.target.value)} />
+                            </Field>
+                            <Field label="SSCL %" error={errors.sscl_rate}>
+                                <Input type="number" step="any" value={data.sscl_rate} onChange={(e) => setData('sscl_rate', e.target.value)} />
+                            </Field>
+                            <Field label={`${t('Service Charge')} %`} error={errors.service_charge_rate}>
+                                <Input type="number" step="any" value={data.service_charge_rate} onChange={(e) => setData('service_charge_rate', e.target.value)} />
+                            </Field>
+                        </div>
+                        <div className="mt-4">
+                            <Checkbox label={t('Selling prices already include taxes')} checked={data.prices_include_tax} onChange={(e) => setData('prices_include_tax', e.target.checked)} />
+                        </div>
+                    </Card>
+
+                    <Card title={t('Receipt')}>
+                        <Field label={t('Paper width')} className="mb-4 max-w-xs">
+                            <Select value={data.receipt_width} onChange={(e) => setData('receipt_width', Number(e.target.value))}>
+                                <option value={80}>80 mm</option>
+                                <option value={58}>58 mm</option>
+                            </Select>
+                        </Field>
+                        <div className="mb-1 text-xs font-semibold text-ink-soft">{t('Header')}</div>
+                        <TrilingualInput value={data.receipt_header} onChange={(value) => setData('receipt_header', value)} errors={errors} errorKey="receipt_header" />
+                        <div className="mb-1 mt-4 text-xs font-semibold text-ink-soft">{t('Footer')}</div>
+                        <TrilingualInput value={data.receipt_footer} onChange={(value) => setData('receipt_footer', value)} errors={errors} errorKey="receipt_footer" />
+                    </Card>
+
+                    <Card title={t('Modules (feature flags)')}>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {Object.entries(featureLabels).map(([key, label]) => (
+                                <Checkbox key={key} label={t(label)} checked={data.features.includes(key)} onChange={() => toggleFeature(key)} />
+                            ))}
+                        </div>
+                    </Card>
+                </fieldset>
+
+                {isOwner ? (
+                    <div className="flex justify-end">
+                        <Button type="submit" size="lg" disabled={form.processing}>
+                            {t('Save settings')}
+                        </Button>
+                    </div>
+                ) : (
+                    <p className="text-sm text-ink-soft">{t('Only the owner can change shop settings.')}</p>
+                )}
+            </form>
+        </>
+    );
+}

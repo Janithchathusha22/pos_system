@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Branch;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\File;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $user = $request->user();
+        $tenant = $user?->tenant;
+        $locale = App::getLocale();
+
+        return [
+            ...parent::share($request),
+            'auth' => [
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'locale' => $user->locale,
+                    'roles' => $user->getRoleNames(),
+                    'is_manager' => $user->isManager(),
+                ] : null,
+            ],
+            'tenant' => $tenant?->only([
+                'id', 'name', 'industry', 'features', 'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
+                'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number', 'receipt_width', 'default_locale',
+            ]),
+            'branch' => $user?->branch?->only(['id', 'name', 'code', 'address']),
+            'branches' => fn () => $user ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],
+            'locale' => $locale,
+            'locales' => config('industries.locales'),
+            'translations' => fn () => static::translations($locale),
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function translations(string $locale): array
+    {
+        $path = lang_path("{$locale}.json");
+
+        return File::exists($path) ? json_decode(File::get($path), true) : [];
+    }
+}

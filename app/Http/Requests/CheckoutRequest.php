@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\Payment;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class CheckoutRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->branch_id !== null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return static::saleRules('');
+    }
+
+    /**
+     * Shared by single checkout and offline batch sync (`sales.*.` prefix).
+     *
+     * @return array<string, mixed>
+     */
+    public static function saleRules(string $prefix): array
+    {
+        return [
+            $prefix.'idempotency_key' => ['required', 'uuid'],
+            $prefix.'items' => ['required', 'array', 'min:1'],
+            $prefix.'items.*.product_id' => ['required', 'integer'],
+            $prefix.'items.*.variant_id' => ['nullable', 'integer'],
+            $prefix.'items.*.unit_id' => ['nullable', 'integer'],
+            $prefix.'items.*.quantity' => ['required', 'numeric', 'gt:0'],
+            $prefix.'items.*.price' => ['nullable', 'numeric', 'min:0'],
+            $prefix.'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            $prefix.'items.*.serials' => ['nullable', 'array'],
+            $prefix.'items.*.serials.*' => ['string', 'max:64'],
+            $prefix.'items.*.note' => ['nullable', 'string', 'max:160'],
+            $prefix.'payments' => ['required', 'array', 'min:1'],
+            $prefix.'payments.*.method' => ['required', Rule::in(Payment::METHODS)],
+            $prefix.'payments.*.amount' => ['required', 'numeric', 'min:0'],
+            $prefix.'payments.*.reference' => ['nullable', 'string', 'max:64'],
+            $prefix.'discount' => ['nullable', 'numeric', 'min:0'],
+            $prefix.'customer_id' => ['nullable', 'integer'],
+            $prefix.'order_type' => ['nullable', Rule::in(['retail', 'dine_in', 'takeaway', 'delivery'])],
+            $prefix.'restaurant_table_id' => ['nullable', 'integer'],
+            $prefix.'service_charge' => ['nullable', 'boolean'],
+            $prefix.'offline_ref' => ['nullable', 'string', 'max:64'],
+            $prefix.'created_at' => ['nullable', 'date'],
+            $prefix.'locale' => ['nullable', Rule::in(['en', 'si', 'ta'])],
+            $prefix.'notes' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+}

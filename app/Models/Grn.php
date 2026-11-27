@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Goods Received Note.
+ */
+#[Fillable(['tenant_id', 'branch_id', 'supplier_id', 'user_id', 'grn_no', 'supplier_invoice', 'total'])]
+class Grn extends Model
+{
+    use BelongsToTenant;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['total' => 'decimal:2'];
+    }
+
+    /**
+     * @return HasMany<GrnItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(GrnItem::class);
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+}

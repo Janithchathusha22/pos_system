@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../js/**/*.jsx';
+
+@theme {
+    --font-sans: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', ui-sans-serif, system-ui, sans-serif;
+    --font-receipt: 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Inter', sans-serif;
+
+    --color-ink: #13201f;
+    --color-ink-soft: #4a5a58;
+    --color-line: #dfe5e3;
+    --color-paper: #f6f7f5;
+    --color-surface: #ffffff;
+
+    --color-brand-50: #eaf5f3;
+    --color-brand-100: #cfe9e4;
+    --color-brand-500: #13806f;
+    --color-brand-600: #0f6a5c;
+    --color-brand-700: #0b5247;
+
+    --color-saffron-100: #fdf0d7;
+    --color-saffron-500: #e3940f;
+    --color-saffron-700: #9a5f00;
+
+    --color-danger-50: #fdecec;
+    --color-danger-600: #c43131;
+}
+
+@layer base {
+    html,
+    body {
+        background: var(--color-paper);
+        color: var(--color-ink);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    :lang(si) {
+        font-family: 'Noto Sans Sinhala', 'Inter', sans-serif;
+    }
+
+    :lang(ta) {
+        font-family: 'Noto Sans Tamil', 'Inter', sans-serif;
+    }
+
+    input,
+    select,
+    textarea {
+        font: inherit;
+    }
+
+    .tabular {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Thermal receipt: printed via the browser so Sinhala/Tamil are rasterised by the OS driver. */
+@media print {
+    @page {
+        margin: 0;
+        size: var(--receipt-width, 80mm) auto;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    .print-area,
+    .print-area * {
+        visibility: visible;
+    }
+
+    .print-area {
+        position: absolute;
+        inset: 0 auto auto 0;
+    }
+}

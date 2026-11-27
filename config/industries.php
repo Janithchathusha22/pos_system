@@ -1,0 +1,116 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Industry Presets & Feature-Flag Engine
+|--------------------------------------------------------------------------
+|
+| Selecting a preset during onboarding copies its feature flags and default
+| settings onto the tenant. Features drive the POS UI, inventory schema and
+| checkout pipeline hooks; owners can later toggle them individually.
+|
+*/
+
+return [
+
+    'features' => [
+        'tables' => 'Restaurant floor map & table orders',
+        'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
+        'service_charge' => 'Service charge on bills',
+        'recipes' => 'Recipe / BOM ingredient deduction',
+        'batches' => 'Batch & expiry tracking (FEFO)',
+        'serials' => 'IMEI / serial number tracking',
+        'variants' => 'Size × colour variant matrix',
+        'weighed_items' => 'Loose items & weighed EAN-13 barcodes',
+        'multi_unit' => 'Multi-unit conversions (box/strip/tablet, bag/kg)',
+        'credit_ledger' => 'Customer credit (khata) accounts',
+        'loyalty' => 'Customer loyalty points',
+        'wholesale_price' => 'Wholesale pricing tier',
+    ],
+
+    'presets' => [
+
+        'restaurant' => [
+            'features' => ['tables', 'kitchen', 'service_charge', 'recipes'],
+            'settings' => ['service_charge_rate' => 10],
+            'categories' => [
+                ['en' => 'Rice & Curry', 'si' => 'බත් සහ කරි', 'ta' => 'சோறும் கறியும்'],
+                ['en' => 'Kottu', 'si' => 'කොත්තු', 'ta' => 'கொத்து'],
+                ['en' => 'Beverages', 'si' => 'පාන වර්ග', 'ta' => 'பானங்கள்'],
+            ],
+        ],
+
+        'hotel' => [
+            'features' => ['tables', 'kitchen', 'service_charge', 'recipes', 'credit_ledger'],
+            'settings' => ['service_charge_rate' => 10],
+            'categories' => [
+                ['en' => 'Restaurant', 'si' => 'ආපනශාලාව', 'ta' => 'உணவகம்'],
+                ['en' => 'Mini Bar', 'si' => 'මිනි බාර්', 'ta' => 'மினி பார்'],
+                ['en' => 'Services', 'si' => 'සේවා', 'ta' => 'சேவைகள்'],
+            ],
+        ],
+
+        'pharmacy' => [
+            'features' => ['batches', 'multi_unit', 'credit_ledger'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Medicines', 'si' => 'ඖෂධ', 'ta' => 'மருந்துகள்'],
+                ['en' => 'Personal Care', 'si' => 'පුද්ගලික සත්කාර', 'ta' => 'தனிப்பட்ட பராமரிப்பு'],
+                ['en' => 'Baby Care', 'si' => 'ළදරු සත්කාර', 'ta' => 'குழந்தை பராமரிப்பு'],
+            ],
+        ],
+
+        'grocery' => [
+            'features' => ['weighed_items', 'multi_unit', 'credit_ledger'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Rice & Grains', 'si' => 'සහල් සහ ධාන්‍ය', 'ta' => 'அரிசி மற்றும் தானியங்கள்'],
+                ['en' => 'Vegetables', 'si' => 'එළවළු', 'ta' => 'காய்கறிகள்'],
+                ['en' => 'Dry Goods', 'si' => 'වියළි භාණ්ඩ', 'ta' => 'உலர் பொருட்கள்'],
+            ],
+        ],
+
+        'clothing' => [
+            'features' => ['variants', 'loyalty'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Men', 'si' => 'පිරිමි', 'ta' => 'ஆண்கள்'],
+                ['en' => 'Women', 'si' => 'කාන්තා', 'ta' => 'பெண்கள்'],
+                ['en' => 'Kids', 'si' => 'ළමා', 'ta' => 'குழந்தைகள்'],
+            ],
+        ],
+
+        'phone' => [
+            'features' => ['serials', 'credit_ledger'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Smartphones', 'si' => 'ස්මාර්ට් දුරකථන', 'ta' => 'திறன்பேசிகள்'],
+                ['en' => 'Accessories', 'si' => 'උපාංග', 'ta' => 'துணைக்கருவிகள்'],
+            ],
+        ],
+
+        'supermarket' => [
+            'features' => ['weighed_items', 'multi_unit', 'loyalty', 'batches'],
+            'settings' => ['sscl_rate' => 2.5],
+            'categories' => [
+                ['en' => 'Fresh Produce', 'si' => 'නැවුම් නිෂ්පාදන', 'ta' => 'புதிய விளைபொருட்கள்'],
+                ['en' => 'Dairy', 'si' => 'කිරි නිෂ්පාදන', 'ta' => 'பால் பொருட்கள்'],
+                ['en' => 'Household', 'si' => 'ගෘහ භාණ්ඩ', 'ta' => 'வீட்டுப் பொருட்கள்'],
+            ],
+        ],
+
+        'hardware' => [
+            'features' => ['multi_unit', 'credit_ledger', 'wholesale_price'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Building Materials', 'si' => 'ගොඩනැගිලි ද්‍රව්‍ය', 'ta' => 'கட்டுமானப் பொருட்கள்'],
+                ['en' => 'Tools', 'si' => 'මෙවලම්', 'ta' => 'கருவிகள்'],
+                ['en' => 'Plumbing & Electrical', 'si' => 'ජලනල සහ විදුලි', 'ta' => 'குழாய் மற்றும் மின்சாரம்'],
+            ],
+        ],
+    ],
+
+    'locales' => ['en' => 'English', 'si' => 'සිංහල', 'ta' => 'தமிழ்'],
+
+    'product_types' => ['standard', 'batch', 'serial', 'variant', 'weighed', 'recipe', 'service'],
+];
