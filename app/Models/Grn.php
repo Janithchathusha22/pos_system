@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Goods Received Note.
  */
-#[Fillable(['tenant_id', 'branch_id', 'supplier_id', 'user_id', 'grn_no', 'supplier_invoice', 'total'])]
+#[Fillable(['tenant_id', 'branch_id', 'supplier_id', 'user_id', 'grn_no', 'supplier_invoice', 'total', 'due_date', 'payment_status', 'paid_amount', 'notes'])]
 class Grn extends Model
 {
     use BelongsToTenant;
@@ -21,7 +21,11 @@ class Grn extends Model
      */
     protected function casts(): array
     {
-        return ['total' => 'decimal:2'];
+        return [
+            'total' => 'decimal:2',
+            'paid_amount' => 'decimal:2',
+            'due_date' => 'date',
+        ];
     }
 
     /**

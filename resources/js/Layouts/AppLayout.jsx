@@ -26,6 +26,38 @@ export function LanguageSwitcher({ compact = false }) {
 
 function navigation(t, features, isManager) {
     const has = (feature) => features.includes(feature);
+    const isPharmacy = has('pharmacy');
+
+    if (isPharmacy) {
+        return [
+            { label: t('Dashboard'), href: '/dashboard', match: '/dashboard' },
+            { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true },
+            { label: t('Sales'), href: '/pos/sales', match: '/pos/sales' },
+            { label: t('Prescriptions (Rx)'), href: '/pharmacy/prescriptions', match: '/pharmacy/prescriptions' },
+            { label: t('Doctors'), href: '/pharmacy/doctors', match: '/pharmacy/doctors' },
+            { label: t('Patients / Customers'), href: '/pos/customers', match: '/pos/customers' },
+            { label: t('Shift'), href: '/pos/shift', match: '/pos/shift' },
+
+            isManager && { section: t('Inventory') },
+            isManager && { label: t('Medicines'), href: '/inventory/products', match: '/inventory/products' },
+            isManager && { label: t('Suppliers'), href: '/inventory/suppliers', match: '/inventory/suppliers' },
+            isManager && { label: t('Goods Received (GRN)'), href: '/inventory/grns', match: '/inventory/grns' },
+            isManager && { label: t('Batch & Expiry'), href: '/inventory/stock', match: '/inventory/stock' },
+            isManager && { label: t('Supplier Returns'), href: '/inventory/returns', match: '/inventory/returns' },
+
+            { section: t('Reports') },
+            { label: t('Daily Sales'), href: '/reports/daily-sales', match: '/reports/daily-sales' },
+            { label: t('Controlled Drugs Register'), href: '/reports/controlled-drugs', match: '/reports/controlled-drugs' },
+            { label: t('Batch Expiry Report'), href: '/reports/batch-expiry', match: '/reports/batch-expiry' },
+            isManager && { label: t('Profit Margin'), href: '/reports/profit-margin', match: '/reports/profit-margin' },
+            isManager && { label: t('Supplier Payables'), href: '/reports/supplier-payables', match: '/reports/supplier-payables' },
+
+            isManager && { section: t('Settings') },
+            isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop' },
+            isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users' },
+        ].filter(Boolean);
+    }
+
     return [
         { label: t('Dashboard'), href: '/dashboard', match: '/dashboard' },
         { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true },
@@ -36,8 +68,12 @@ function navigation(t, features, isManager) {
         { label: t('Customers'), href: '/pos/customers', match: '/pos/customers' },
         isManager && { section: t('Inventory') },
         isManager && { label: t('Products'), href: '/inventory/products', match: '/inventory/products' },
+        isManager && { label: t('Suppliers'), href: '/inventory/suppliers', match: '/inventory/suppliers' },
         isManager && { label: t('Goods Received'), href: '/inventory/grns', match: '/inventory/grns' },
         isManager && { label: t('Stock & Expiry'), href: '/inventory/stock', match: '/inventory/stock' },
+        { section: t('Reports') },
+        { label: t('Daily Sales'), href: '/reports/daily-sales', match: '/reports/daily-sales' },
+        isManager && { label: t('Profit Margin'), href: '/reports/profit-margin', match: '/reports/profit-margin' },
         isManager && { section: t('Settings') },
         isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop' },
         isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users' },
@@ -64,13 +100,16 @@ export default function AppLayout({ children, fullBleed = false }) {
     useEffect(() => setMenuOpen(false), [url]);
 
     return (
-        <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
+        <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
             <aside
-                className={`fixed inset-y-0 left-0 z-40 w-[232px] flex-col border-r border-line bg-surface lg:static lg:flex ${menuOpen ? 'flex' : 'hidden'}`}
+                className={`fixed inset-y-0 left-0 z-40 w-[240px] flex-col border-r border-line bg-surface lg:static lg:flex ${menuOpen ? 'flex' : 'hidden'}`}
             >
                 <div className="border-b border-line px-4 py-4">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-brand-600">Lanka POS</div>
-                    <div className="mt-0.5 truncate font-semibold">{tenant?.name}</div>
+                    <div className="flex items-center gap-2">
+                        <span className="flex size-6 items-center justify-center rounded-md bg-brand-600 text-xs font-bold text-white">+</span>
+                        <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Lanka POS</span>
+                    </div>
+                    <div className="mt-1 truncate font-semibold">{tenant?.name}</div>
                     <div className="text-xs capitalize text-ink-soft">{t(tenant?.industry ?? '')}</div>
                 </div>
                 <nav className="flex-1 overflow-y-auto px-2 py-3">
@@ -123,9 +162,9 @@ export default function AppLayout({ children, fullBleed = false }) {
                             ))}
                         </select>
                     ) : (
-                        <span className="text-sm text-ink-soft">{branch?.name}</span>
+                        <span className="text-sm font-medium text-ink-soft">{branch?.name}</span>
                     )}
-                    <div className="ml-auto">
+                    <div className="ml-auto flex items-center gap-2">
                         <LanguageSwitcher />
                     </div>
                 </header>

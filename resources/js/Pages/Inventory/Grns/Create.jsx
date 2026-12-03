@@ -7,17 +7,44 @@ import { money, num } from '../../../lib/util';
 export default function GrnCreate({ suppliers, products }) {
     const { t, tr } = useT();
     const { tenant } = usePage().props;
+    const isPharmacy = tenant.features?.includes('pharmacy');
     const [lookup, setLookup] = useState('');
     const [supplierModal, setSupplierModal] = useState(false);
-    const supplierForm = useForm({ name: '', phone: '' });
-    const form = useForm({ supplier_id: '', supplier_invoice: '', items: [] });
+    const supplierForm = useForm({ name: '', company_name: '', phone: '', credit_days: 30 });
+    const form = useForm({ supplier_id: '', supplier_invoice: '', paid_amount: 0, notes: '', items: [] });
     const { data, setData } = form;
     const productById = (id) => products.find((p) => p.id === Number(id));
 
     const addProduct = (product) => {
+        const basePerBox = Math.max(1, (product.units_per_card || 1) * (product.cards_per_box || 1));
+        const estBoxCost = Number(product.cost_price || 0) * (isPharmacy ? basePerBox : 1);
+        const estBoxMrp = Number(product.sell_price || 0) * (isPharmacy ? basePerBox : 1);
+
         setData('items', [
             ...data.items,
-            { product_id: product.id, variant_id: null, quantity: product.type === 'serial' ? 0 : 1, cost_price: product.cost_price, batch_no: '', expiry_date: '', serials: [], serialText: '' },
+            isPharmacy
+                ? {
+                      product_id: product.id,
+                      unit_type: 'box',
+                      paid_qty: 1,
+                      free_bonus_qty: 0,
+                      unit_cost: estBoxCost.toFixed(2),
+                      mrp_per_box: estBoxMrp.toFixed(2),
+                      mrp_per_card: (estBoxMrp / Math.max(1, product.cards_per_box || 1)).toFixed(2),
+                      mrp_per_unit: Number(product.sell_price || 0).toFixed(2),
+                      batch_no: '',
+                      expiry_date: '',
+                  }
+                : {
+                      product_id: product.id,
+                      variant_id: null,
+                      quantity: product.type === 'serial' ? 0 : 1,
+                      cost_price: product.cost_price,
+                      batch_no: '',
+                      expiry_date: '',
+                      serials: [],
+                      serialText: '',
+                  },
         ]);
         setLookup('');
     };
@@ -26,21 +53,46 @@ export default function GrnCreate({ suppliers, products }) {
         event.preventDefault();
         const term = lookup.trim().toLowerCase();
         if (!term) return;
-        const product = products.find((p) => p.barcode === term || p.sku?.toLowerCase() === term) ?? products.find((p) => Object.values(p.name).some((n) => n?.toLowerCase().includes(term)));
+        const product =
+            products.find((p) => p.barcode === term || p.sku?.toLowerCase() === term) ??
+            products.find(
+                (p) =>
+                    p.brand_name?.toLowerCase().includes(term) ||
+                    p.generic_name?.toLowerCase().includes(term) ||
+                    Object.values(p.name).some((n) => n?.toLowerCase().includes(term)),
+            );
         if (product) addProduct(product);
     };
 
     const update = (index, changes) => setData('items', data.items.map((item, i) => (i === index ? { ...item, ...changes } : item)));
-    const total = data.items.reduce((sum, item) => sum + (productById(item.product_id)?.type === 'serial' ? item.serials.length : Number(item.quantity || 0)) * Number(item.cost_price || 0), 0);
+
+    const total = data.items.reduce((sum, item) => {
+        if (isPharmacy) {
+            return sum + Number(item.paid_qty || 0) * Number(item.unit_cost || 0);
+        }
+        return sum + (productById(item.product_id)?.type === 'serial' ? item.serials.length : Number(item.quantity || 0)) * Number(item.cost_price || 0);
+    }, 0);
 
     const matches = lookup.trim()
-        ? products.filter((p) => Object.values(p.name).some((n) => n?.toLowerCase().includes(lookup.toLowerCase())) || p.sku?.toLowerCase().includes(lookup.toLowerCase())).slice(0, 6)
+        ? products
+              .filter(
+                  (p) =>
+                      p.brand_name?.toLowerCase().includes(lookup.toLowerCase()) ||
+                      p.generic_name?.toLowerCase().includes(lookup.toLowerCase()) ||
+                      Object.values(p.name).some((n) => n?.toLowerCase().includes(lookup.toLowerCase())) ||
+                      p.sku?.toLowerCase().includes(lookup.toLowerCase()),
+              )
+              .slice(0, 6)
         : [];
 
     return (
         <>
             <Head title={t('Receive stock')} />
-            <PageHeader title={t('Receive stock (GRN)')} actions={<Button variant="secondary" href="/inventory/grns">{t('Cancel')}</Button>} />
+            <PageHeader
+                title={t('Receive stock (GRN)')}
+                subtitle={isPharmacy ? t('Capture Batch No, Expiry Date, Paid Qty + Free Bonus Stock, and Box/Card/Unit MRP.') : undefined}
+                actions={<Button variant="secondary" href="/inventory/grns">{t('Cancel')}</Button>}
+            />
 
             <form
                 onSubmit={(event) => {
@@ -51,7 +103,7 @@ export default function GrnCreate({ suppliers, products }) {
                 className="space-y-4"
             >
                 <Card>
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-4">
                         <Field label={t('Supplier')} error={form.errors.supplier_id}>
                             <div className="flex gap-2">
                                 <Select value={data.supplier_id} onChange={(e) => setData('supplier_id', e.target.value)}>
@@ -62,16 +114,19 @@ export default function GrnCreate({ suppliers, products }) {
                                         </option>
                                     ))}
                                 </Select>
-                                <Button variant="secondary" onClick={() => setSupplierModal(true)}>
-                                    +
-                                </Button>
+                                <Button variant="secondary" onClick={() => setSupplierModal(true)}>+</Button>
                             </div>
                         </Field>
                         <Field label={t('Supplier invoice no.')}>
                             <Input value={data.supplier_invoice} onChange={(e) => setData('supplier_invoice', e.target.value)} />
                         </Field>
+                        {isPharmacy && (
+                            <Field label={t('Paid Now (LKR)')}>
+                                <Input type="number" min="0" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
+                            </Field>
+                        )}
                         <div className="relative">
-                            <Field label={t('Add product (scan or search)')}>
+                            <Field label={isPharmacy ? t('Add medicine (brand, generic, barcode)') : t('Add product (scan or search)')}>
                                 <Input value={lookup} onChange={(e) => setLookup(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findProduct(e)} autoFocus />
                             </Field>
                             {matches.length > 0 && (
@@ -79,7 +134,11 @@ export default function GrnCreate({ suppliers, products }) {
                                     {matches.map((product) => (
                                         <li key={product.id}>
                                             <button type="button" onClick={() => addProduct(product)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-paper">
-                                                {tr(product.name)} <Badge>{t(product.type)}</Badge>
+                                                <span>
+                                                    <span className="font-semibold">{product.brand_name || tr(product.name)} {product.strength || ''}</span>
+                                                    {product.generic_name && <span className="block text-xs text-ink-soft">{product.generic_name}</span>}
+                                                </span>
+                                                <Badge>{t(product.type)}</Badge>
                                             </button>
                                         </li>
                                     ))}
@@ -94,6 +153,52 @@ export default function GrnCreate({ suppliers, products }) {
                     <ul className="divide-y divide-line">
                         {data.items.map((item, index) => {
                             const product = productById(item.product_id);
+                            if (isPharmacy) {
+                                return (
+                                    <li key={index} className="space-y-2 p-3">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <span className="font-semibold">{product?.brand_name || tr(product?.name)} {product?.strength || ''}</span>
+                                                <span className="ml-2 text-xs text-ink-soft">
+                                                    {product?.generic_name} · 1 Box = {product?.cards_per_box}×{product?.units_per_card} {product?.base_unit_name}
+                                                </span>
+                                            </div>
+                                            <Button variant="ghost" size="sm" onClick={() => setData('items', data.items.filter((_, i) => i !== index))}>✕</Button>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                                            <Field label={t('Unit')}>
+                                                <Select value={item.unit_type} onChange={(e) => update(index, { unit_type: e.target.value })}>
+                                                    <option value="box">Box</option>
+                                                    <option value="card">Card</option>
+                                                    <option value="unit">{product?.base_unit_name || 'Unit'}</option>
+                                                </Select>
+                                            </Field>
+                                            <Field label={t('Paid Qty')}>
+                                                <Input type="number" min="0" step="any" value={item.paid_qty} onChange={(e) => update(index, { paid_qty: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('Free Bonus')}>
+                                                <Input type="number" min="0" step="any" value={item.free_bonus_qty} onChange={(e) => update(index, { free_bonus_qty: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('Batch No')}>
+                                                <Input placeholder="B2608" value={item.batch_no} onChange={(e) => update(index, { batch_no: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('Expiry Date')}>
+                                                <Input type="date" value={item.expiry_date} onChange={(e) => update(index, { expiry_date: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('Cost / Unit')}>
+                                                <Input type="number" min="0" step="any" value={item.unit_cost} onChange={(e) => update(index, { unit_cost: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('MRP / Box')}>
+                                                <Input type="number" min="0" step="any" value={item.mrp_per_box} onChange={(e) => update(index, { mrp_per_box: e.target.value })} />
+                                            </Field>
+                                            <Field label={t('MRP / Unit')}>
+                                                <Input type="number" min="0" step="any" value={item.mrp_per_unit} onChange={(e) => update(index, { mrp_per_unit: e.target.value })} />
+                                            </Field>
+                                        </div>
+                                    </li>
+                                );
+                            }
+
                             return (
                                 <li key={index} className="grid gap-2 p-3 sm:grid-cols-[1.5fr_repeat(4,1fr)_auto] sm:items-end">
                                     <div>
@@ -102,38 +207,9 @@ export default function GrnCreate({ suppliers, products }) {
                                             {t(product?.type)} · {product?.base_unit}
                                         </div>
                                     </div>
-                                    {product?.type === 'variant' && (
-                                        <Field label={t('Variant')}>
-                                            <Select value={item.variant_id ?? ''} onChange={(e) => update(index, { variant_id: e.target.value || null })}>
-                                                <option value="">—</option>
-                                                {product.variants.map((variant) => (
-                                                    <option key={variant.id} value={variant.id}>
-                                                        {Object.values(variant.options).join(' / ')}
-                                                    </option>
-                                                ))}
-                                            </Select>
-                                        </Field>
-                                    )}
-                                    {product?.type === 'serial' ? (
-                                        <Field label={t('IMEI / serials (one per line)')} className="sm:col-span-2">
-                                            <textarea
-                                                rows={3}
-                                                className="w-full rounded-lg border border-line p-2 text-sm"
-                                                value={item.serialText}
-                                                onChange={(e) => {
-                                                    const serials = e.target.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
-                                                    update(index, { serialText: e.target.value, serials });
-                                                }}
-                                            />
-                                            <span className="text-xs text-ink-soft">
-                                                {item.serials.length} {t('units')}
-                                            </span>
-                                        </Field>
-                                    ) : (
-                                        <Field label={`${t('Quantity')} (${product?.base_unit})`}>
-                                            <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
-                                        </Field>
-                                    )}
+                                    <Field label={`${t('Quantity')} (${product?.base_unit})`}>
+                                        <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
+                                    </Field>
                                     <Field label={t('Unit cost')}>
                                         <Input type="number" min="0" step="any" value={item.cost_price} onChange={(e) => update(index, { cost_price: e.target.value })} />
                                     </Field>
@@ -147,9 +223,7 @@ export default function GrnCreate({ suppliers, products }) {
                                             </Field>
                                         </>
                                     )}
-                                    <Button variant="ghost" onClick={() => setData('items', data.items.filter((_, i) => i !== index))}>
-                                        ✕
-                                    </Button>
+                                    <Button variant="ghost" onClick={() => setData('items', data.items.filter((_, i) => i !== index))}>✕</Button>
                                 </li>
                             );
                         })}
@@ -180,12 +254,13 @@ export default function GrnCreate({ suppliers, products }) {
                     <Field label={t('Name')} error={supplierForm.errors.name}>
                         <Input autoFocus value={supplierForm.data.name} onChange={(e) => supplierForm.setData('name', e.target.value)} />
                     </Field>
+                    <Field label={t('Company Name')}>
+                        <Input value={supplierForm.data.company_name} onChange={(e) => supplierForm.setData('company_name', e.target.value)} />
+                    </Field>
                     <Field label={t('Phone')}>
                         <Input value={supplierForm.data.phone} onChange={(e) => supplierForm.setData('phone', e.target.value)} />
                     </Field>
-                    <Button type="submit" className="w-full">
-                        {t('Save')}
-                    </Button>
+                    <Button type="submit" className="w-full">{t('Save')}</Button>
                 </form>
             </Modal>
         </>

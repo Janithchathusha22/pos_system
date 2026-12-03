@@ -23,6 +23,17 @@ class ProductRequest extends FormRequest
             'name.en' => ['required', 'string', 'max:160'],
             'name.si' => ['nullable', 'string', 'max:160'],
             'name.ta' => ['nullable', 'string', 'max:160'],
+            'brand_name' => ['nullable', 'string', 'max:160'],
+            'generic_name' => ['nullable', 'string', 'max:160'],
+            'strength' => ['nullable', 'string', 'max:64'],
+            'dosage_form' => ['nullable', Rule::in(['tablet', 'capsule', 'syrup', 'cream', 'injection', 'drops', 'inhaler', 'other'])],
+            'rack_location' => ['nullable', 'string', 'max:32'],
+            'drug_schedule' => ['nullable', Rule::in(['otc', 'rx', 'controlled'])],
+            'requires_prescription' => ['boolean'],
+            'base_unit_name' => ['nullable', 'string', 'max:24'],
+            'units_per_card' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'cards_per_box' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'allow_loose_selling' => ['boolean'],
             'category_id' => ['nullable', Rule::exists('categories', 'id')->where('tenant_id', $tenantId)],
             'sku' => ['nullable', 'string', 'max:64'],
             'barcode' => ['nullable', 'string', 'max:64'],
@@ -66,11 +77,20 @@ class ProductRequest extends FormRequest
     {
         $type = $this->input('type');
 
+        $schedule = $this->input('drug_schedule') ?? 'otc';
+
         return [
             ...$this->safe()->only([
-                'name', 'category_id', 'sku', 'barcode', 'type', 'base_unit', 'cost_price',
+                'name', 'brand_name', 'generic_name', 'strength', 'dosage_form', 'rack_location',
+                'category_id', 'sku', 'barcode', 'type', 'base_unit', 'cost_price',
                 'sell_price', 'wholesale_price', 'warranty_months',
             ]),
+            'drug_schedule' => $schedule,
+            'requires_prescription' => $schedule === 'controlled' || $schedule === 'rx' || $this->boolean('requires_prescription'),
+            'base_unit_name' => $this->input('base_unit_name') ?: $this->input('base_unit', 'tablet'),
+            'units_per_card' => (int) ($this->input('units_per_card') ?: 10),
+            'cards_per_box' => (int) ($this->input('cards_per_box') ?: 10),
+            'allow_loose_selling' => $this->boolean('allow_loose_selling', true),
             'reorder_level' => $this->input('reorder_level') ?? 0,
             'warranty_months' => $this->input('warranty_months') ?? 0,
             'track_stock' => in_array($type, ['service', 'recipe'], true) ? false : $this->boolean('track_stock', true),

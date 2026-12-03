@@ -39,11 +39,12 @@ class HandleInertiaRequests extends Middleware
                     'locale' => $user->locale,
                     'roles' => $user->getRoleNames(),
                     'is_manager' => $user->isManager(),
+                    'is_owner' => $user->hasRole('owner'),
                 ] : null,
             ],
             'tenant' => $tenant?->only([
                 'id', 'name', 'industry', 'features', 'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
-                'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number', 'receipt_width', 'default_locale',
+                'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width', 'default_locale',
             ]),
             'branch' => $user?->branch?->only(['id', 'name', 'code', 'address']),
             'branches' => fn () => $user ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],

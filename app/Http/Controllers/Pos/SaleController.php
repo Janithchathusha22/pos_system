@@ -85,18 +85,44 @@ class SaleController extends Controller
      */
     public static function receipt(Sale $sale): array
     {
-        $sale->loadMissing('items', 'payments', 'customer:id,name,phone,balance,loyalty_points', 'user:id,name', 'branch:id,name,address');
+        $sale->loadMissing(
+            'items.product:id,brand_name,generic_name,strength,dosage_form,drug_schedule',
+            'items.batch:id,batch_no,expiry_date',
+            'payments',
+            'customer:id,name,phone,age,gender,allergies,balance,loyalty_points',
+            'prescription.doctor:id,name,slmc_reg_no',
+            'user:id,name',
+            'branch:id,name,address'
+        );
 
         return [
             ...$sale->only([
                 'id', 'invoice_no', 'offline_ref', 'status', 'order_type', 'subtotal', 'discount', 'service_charge',
-                'vat', 'sscl', 'total', 'paid', 'change', 'locale', 'notes', 'void_reason', 'created_at',
+                'vat', 'sscl', 'total', 'paid', 'change', 'locale', 'notes', 'void_reason', 'created_at', 'prescription_id',
             ]),
-            'items' => $sale->items->map(fn ($item) => $item->only([
-                'id', 'product_id', 'name', 'unit_name', 'quantity', 'unit_price', 'discount', 'line_total', 'allocations', 'note',
-            ])),
+            'items' => $sale->items->map(fn ($item) => [
+                ...$item->only([
+                    'id', 'product_id', 'product_batch_id', 'name', 'unit_name', 'sold_unit_type', 'quantity',
+                    'sold_qty', 'deducted_base_qty', 'unit_price', 'discount', 'line_total', 'allocations',
+                    'dosage_instruction_json', 'note',
+                ]),
+                'brand_name' => $item->product?->brand_name,
+                'generic_name' => $item->product?->generic_name,
+                'strength' => $item->product?->strength,
+                'dosage_form' => $item->product?->dosage_form,
+                'drug_schedule' => $item->product?->drug_schedule,
+                'batch_no' => $item->batch?->batch_no ?? ($item->allocations[0]['batch_no'] ?? null),
+                'expiry_date' => $item->batch?->expiry_date?->toDateString() ?? ($item->allocations[0]['expiry_date'] ?? null),
+            ]),
             'payments' => $sale->payments->map(fn ($payment) => $payment->only(['method', 'amount', 'reference'])),
             'customer' => $sale->customer,
+            'prescription' => $sale->prescription ? [
+                'id' => $sale->prescription->id,
+                'doctor_name' => $sale->prescription->doctor?->name ?? $sale->prescription->doctor_name_manual,
+                'slmc_no' => $sale->prescription->slmc_no ?? $sale->prescription->doctor?->slmc_reg_no,
+                'notes' => $sale->prescription->notes,
+                'image_path' => $sale->prescription->image_path,
+            ] : null,
             'cashier' => $sale->user?->name,
             'branch' => $sale->branch,
         ];

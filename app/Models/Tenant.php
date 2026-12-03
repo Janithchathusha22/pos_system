@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'name', 'industry', 'features', 'default_locale', 'currency', 'vat_rate', 'sscl_rate',
     'service_charge_rate', 'prices_include_tax', 'receipt_header', 'receipt_footer',
-    'phone', 'vat_number', 'receipt_width',
+    'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width',
 ])]
 class Tenant extends Model
 {

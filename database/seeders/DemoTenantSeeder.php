@@ -21,6 +21,9 @@ class DemoTenantSeeder extends Seeder
     public function run(TenantOnboarding $onboarding, StockService $stock): void
     {
         foreach ($this->catalogs() as $industry => $shop) {
+            if ($industry === 'pharmacy') {
+                continue;
+            }
             $owner = $onboarding->onboard([
                 'shop_name' => $shop['name'],
                 'industry' => $industry,

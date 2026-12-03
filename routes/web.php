@@ -8,13 +8,17 @@ use App\Http\Controllers\Inventory\GrnController;
 use App\Http\Controllers\Inventory\ProductController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\SupplierController;
+use App\Http\Controllers\Inventory\SupplierReturnController;
 use App\Http\Controllers\Ops\KitchenController;
 use App\Http\Controllers\Ops\TableController;
+use App\Http\Controllers\Pharmacy\DoctorController;
+use App\Http\Controllers\Pharmacy\PrescriptionController;
 use App\Http\Controllers\Pos\CustomerController;
 use App\Http\Controllers\Pos\SaleController;
 use App\Http\Controllers\Pos\ShiftController;
 use App\Http\Controllers\Pos\TerminalController;
 use App\Http\Controllers\PreferenceController;
+use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Settings\BranchController;
 use App\Http\Controllers\Settings\ShopController;
 use App\Http\Controllers\Settings\UserController;
@@ -41,6 +45,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('pos')->name('pos.')->group(function () {
         Route::get('/', [TerminalController::class, 'show'])->name('terminal');
         Route::get('/catalog', [TerminalController::class, 'catalog'])->name('catalog');
+        Route::get('/medicines/{product}/substitutes', [TerminalController::class, 'substitutes'])->name('medicines.substitutes');
+        Route::post('/prescriptions/upload', [PrescriptionController::class, 'uploadImage'])->name('prescriptions.upload');
         Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
         Route::post('/sales/sync', [SaleController::class, 'sync'])->name('sales.sync');
         Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
@@ -55,8 +61,20 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
+        Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
         Route::post('/customers/{customer}/repay', [CustomerController::class, 'repay'])->name('customers.repay');
+    });
+
+    /* ---------------- Clinical Pharmacy module ---------------- */
+    Route::prefix('pharmacy')->name('pharmacy.')->middleware('feature:pharmacy')->group(function () {
+        Route::get('/doctors', [DoctorController::class, 'index'])->name('doctors.index');
+        Route::post('/doctors', [DoctorController::class, 'store'])->name('doctors.store');
+        Route::put('/doctors/{doctor}', [DoctorController::class, 'update'])->name('doctors.update');
+        Route::delete('/doctors/{doctor}', [DoctorController::class, 'destroy'])->name('doctors.destroy');
+
+        Route::get('/prescriptions', [PrescriptionController::class, 'index'])->name('prescriptions.index');
+        Route::post('/prescriptions', [PrescriptionController::class, 'store'])->name('prescriptions.store');
     });
 
     /* ---------------- Catalog & Inventory module ---------------- */
@@ -64,12 +82,26 @@ Route::middleware('auth')->group(function () {
         Route::resource('products', ProductController::class)->except('show');
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+        Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
         Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        Route::post('/suppliers/{supplier}/pay', [SupplierController::class, 'pay'])->name('suppliers.pay');
         Route::get('/grns', [GrnController::class, 'index'])->name('grns.index');
         Route::get('/grns/create', [GrnController::class, 'create'])->name('grns.create');
         Route::post('/grns', [GrnController::class, 'store'])->name('grns.store');
         Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
         Route::post('/stock/adjust', [StockController::class, 'adjust'])->name('stock.adjust');
+        Route::get('/returns', [SupplierReturnController::class, 'index'])->name('returns.index');
+        Route::post('/returns', [SupplierReturnController::class, 'store'])->name('returns.store');
+    });
+
+    /* ---------------- Reports module ---------------- */
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/daily-sales', [ReportController::class, 'dailySales'])->name('daily-sales');
+        Route::get('/controlled-drugs', [ReportController::class, 'controlledDrugs'])->name('controlled-drugs')->middleware('feature:pharmacy');
+        Route::get('/batch-expiry', [ReportController::class, 'batchExpiry'])->name('batch-expiry');
+        Route::get('/profit-margin', [ReportController::class, 'profitMargin'])->name('profit-margin')->middleware('role:owner|manager');
+        Route::get('/supplier-payables', [ReportController::class, 'supplierPayables'])->name('supplier-payables')->middleware('role:owner|manager');
     });
 
     /* ---------------- Hospitality & Ops module ---------------- */

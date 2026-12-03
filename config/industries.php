@@ -14,6 +14,7 @@
 return [
 
     'features' => [
+        'pharmacy' => 'Clinical Pharmacy Suite (Rx, Controlled Drugs, Dosage Labels)',
         'tables' => 'Restaurant floor map & table orders',
         'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
         'service_charge' => 'Service charge on bills',
@@ -51,12 +52,13 @@ return [
         ],
 
         'pharmacy' => [
-            'features' => ['batches', 'multi_unit', 'credit_ledger'],
+            'features' => ['pharmacy', 'batches', 'multi_unit', 'credit_ledger'],
             'settings' => [],
             'categories' => [
-                ['en' => 'Medicines', 'si' => 'ඖෂධ', 'ta' => 'மருந்துகள்'],
-                ['en' => 'Personal Care', 'si' => 'පුද්ගලික සත්කාර', 'ta' => 'தனிப்பட்ட பராமரிப்பு'],
-                ['en' => 'Baby Care', 'si' => 'ළදරු සත්කාර', 'ta' => 'குழந்தை பராமரிப்பு'],
+                ['en' => 'Medicines (OTC)', 'si' => 'ඖෂධ (OTC)', 'ta' => 'மருந்துகள் (OTC)'],
+                ['en' => 'Prescription (Rx)', 'si' => 'වෛද්‍ය නිර්දේශිත (Rx)', 'ta' => 'மருத்துவர் பரிந்துரை (Rx)'],
+                ['en' => 'Controlled Drugs', 'si' => 'පාලිත ඖෂධ', 'ta' => 'கட்டுப்படுத்தப்பட்ட மருந்துகள்'],
+                ['en' => 'Personal & Baby Care', 'si' => 'පුද්ගලික සහ ළදරු සත්කාර', 'ta' => 'தனிப்பட்ட & குழந்தை பராமரிப்பு'],
             ],
         ],
 

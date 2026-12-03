@@ -35,6 +35,7 @@ class TenantOnboarding
                 'features' => $preset['features'],
                 'default_locale' => $data['locale'],
                 'phone' => $data['phone'] ?? null,
+                'pharmacy_license_no' => $data['pharmacy_license_no'] ?? null,
                 'receipt_header' => ['en' => $data['shop_name'], 'si' => $data['shop_name'], 'ta' => $data['shop_name']],
                 'receipt_footer' => [
                     'en' => 'Thank you! Come again.',

@@ -32,6 +32,7 @@ class RegisterShopController extends Controller
             'industry' => ['required', Rule::in(array_keys(config('industries.presets')))],
             'locale' => ['required', Rule::in(array_keys(config('industries.locales')))],
             'phone' => ['nullable', 'string', 'max:32'],
+            'pharmacy_license_no' => ['nullable', 'string', 'max:64'],
             'owner_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Prescription;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockBatch;
@@ -18,6 +20,8 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $branchId = $user->branch_id;
+        $isPharmacy = $user->tenant->hasFeature('pharmacy');
+        $isOwner = $user->hasRole('owner');
         $completed = fn () => Sale::where('branch_id', $branchId)->where('status', 'completed');
 
         $today = $completed()->whereDate('created_at', today());
@@ -25,6 +29,7 @@ class DashboardController extends Controller
 
         $revenue = (float) (clone $today)->sum('total');
         $cost = (float) SaleItem::whereIn('sale_id', $todayIds)->selectRaw('sum(cost_price * quantity) as cost')->value('cost');
+        $grossProfit = round($revenue - (float) (clone $today)->sum('vat') - (float) (clone $today)->sum('sscl') - $cost, 2);
 
         $last7 = collect(range(6, 0))->map(function (int $daysAgo) use ($completed) {
             $day = Carbon::today()->subDays($daysAgo);
@@ -59,7 +64,52 @@ class DashboardController extends Controller
                 'unit' => $row->base_unit,
             ]);
 
-        $expiring = $user->tenant->hasFeature('batches')
+        $expiryTabs = null;
+        $expiringValue = 0.0;
+
+        if ($isPharmacy) {
+            $mapBatch = fn (ProductBatch $b) => [
+                'id' => $b->id,
+                'name' => $b->product?->brand_name ?: $b->product?->translated('name'),
+                'strength' => $b->product?->strength,
+                'batch_no' => $b->batch_no,
+                'expiry_date' => $b->expiry_date?->toDateString(),
+                'days' => $b->expiry_date ? (int) today()->diffInDays($b->expiry_date, false) : null,
+                'quantity' => (float) $b->qty_in_base_units,
+                'unit' => $b->product?->base_unit_name ?: 'unit',
+                'cost_value' => round((float) $b->qty_in_base_units * $b->costPerBaseUnit($b->product), 2),
+            ];
+
+            $expired = ProductBatch::with('product')
+                ->where('branch_id', $branchId)
+                ->expired()
+                ->limit(12)
+                ->get()
+                ->map($mapBatch);
+
+            $within30 = ProductBatch::with('product')
+                ->where('branch_id', $branchId)
+                ->expiringWithin(30, 0)
+                ->limit(12)
+                ->get()
+                ->map($mapBatch);
+
+            $within90 = ProductBatch::with('product')
+                ->where('branch_id', $branchId)
+                ->expiringWithin(90, 30)
+                ->limit(12)
+                ->get()
+                ->map($mapBatch);
+
+            $expiringValue = round($expired->sum('cost_value') + $within30->sum('cost_value'), 2);
+            $expiryTabs = [
+                'expired' => $expired,
+                'within_30' => $within30,
+                'within_90' => $within90,
+            ];
+        }
+
+        $expiring = ! $isPharmacy && $user->tenant->hasFeature('batches')
             ? StockBatch::with('product')
                 ->where('branch_id', $branchId)
                 ->where('quantity', '>', 0)
@@ -81,13 +131,16 @@ class DashboardController extends Controller
             'stats' => [
                 'revenue' => round($revenue, 2),
                 'sales_count' => (clone $today)->count(),
-                'gross_profit' => round($revenue - (float) (clone $today)->sum('vat') - (float) (clone $today)->sum('sscl') - $cost, 2),
+                'gross_profit' => $isOwner ? $grossProfit : null,
                 'tax' => round((float) (clone $today)->sum('vat') + (float) (clone $today)->sum('sscl'), 2),
+                'expiring_value' => $expiringValue,
+                'prescriptions_today' => $isPharmacy ? Prescription::where('branch_id', $branchId)->whereDate('created_at', today())->count() : 0,
             ],
             'last7' => $last7,
             'topProducts' => $topProducts,
             'lowStock' => $lowStock,
             'expiring' => $expiring,
+            'expiryTabs' => $expiryTabs,
             'recentSales' => Sale::where('branch_id', $branchId)->latest()->limit(6)->get(['id', 'invoice_no', 'total', 'status', 'created_at']),
         ]);
     }

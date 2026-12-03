@@ -4,6 +4,7 @@ namespace App\Services\Inventory;
 
 use App\Models\Grn;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
@@ -85,6 +86,17 @@ class StockService
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
             ]);
+
+            if (! empty($allocation['product_batch_id'])) {
+                $pBatch = ProductBatch::whereKey($allocation['product_batch_id'])->lockForUpdate()->first();
+                if ($pBatch !== null) {
+                    $pBatch->qty_in_base_units = round((float) $pBatch->qty_in_base_units + ($direction * (float) $allocation['quantity']), 3);
+                    if ($direction > 0 && (float) $pBatch->qty_in_base_units > 0) {
+                        $pBatch->is_active = true;
+                    }
+                    $pBatch->save();
+                }
+            }
 
             if (! empty($allocation['serial_id'])) {
                 SerialNumber::whereKey($allocation['serial_id'])->update($direction < 0

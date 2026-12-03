@@ -11,13 +11,26 @@ export default function ProductForm({ product, categories, ingredients, productT
     const features = tenant.features;
     const editing = Boolean(product);
 
+    const isPharmacy = features.includes('pharmacy');
+
     const form = useForm({
         name: product?.name ?? { en: '', si: '', ta: '' },
+        brand_name: product?.brand_name ?? '',
+        generic_name: product?.generic_name ?? '',
+        strength: product?.strength ?? '',
+        dosage_form: product?.dosage_form ?? 'tablet',
+        rack_location: product?.rack_location ?? '',
+        drug_schedule: product?.drug_schedule ?? 'otc',
+        requires_prescription: product?.requires_prescription ?? false,
+        base_unit_name: product?.base_unit_name ?? (isPharmacy ? 'tablet' : 'pcs'),
+        units_per_card: product?.units_per_card ?? 10,
+        cards_per_box: product?.cards_per_box ?? 10,
+        allow_loose_selling: product?.allow_loose_selling ?? true,
         category_id: product?.category_id ?? '',
         sku: product?.sku ?? '',
         barcode: product?.barcode ?? '',
-        type: product?.type ?? 'standard',
-        base_unit: product?.base_unit ?? 'pcs',
+        type: product?.type ?? (isPharmacy ? 'batch' : 'standard'),
+        base_unit: product?.base_unit ?? (isPharmacy ? 'tablet' : 'pcs'),
         cost_price: product?.cost_price ?? '',
         sell_price: product?.sell_price ?? '',
         wholesale_price: product?.wholesale_price ?? '',
@@ -90,8 +103,67 @@ export default function ProductForm({ product, categories, ingredients, productT
 
             <form onSubmit={submit} className="space-y-4">
                 <Card title={t('Name (trilingual)')}>
-                    <TrilingualInput value={data.name} onChange={(name) => setData('name', name)} errors={errors} placeholder="Red Rice 1kg" />
+                    <TrilingualInput value={data.name} onChange={(name) => setData('name', name)} errors={errors} placeholder={isPharmacy ? 'Panadol 500mg' : 'Red Rice 1kg'} />
                 </Card>
+
+                {isPharmacy && (
+                    <Card title={t('Clinical & Pharmacy Packaging')}>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Field label={t('Brand Name')} error={errors.brand_name}>
+                                <Input placeholder="Panadol" value={data.brand_name} onChange={(e) => setData('brand_name', e.target.value)} />
+                            </Field>
+                            <Field label={t('Generic Name')} error={errors.generic_name}>
+                                <Input placeholder="Paracetamol" value={data.generic_name} onChange={(e) => setData('generic_name', e.target.value)} />
+                            </Field>
+                            <Field label={t('Strength')} error={errors.strength}>
+                                <Input placeholder="500mg / 250mg/5ml" value={data.strength} onChange={(e) => setData('strength', e.target.value)} />
+                            </Field>
+                            <Field label={t('Dosage Form')} error={errors.dosage_form}>
+                                <Select value={data.dosage_form} onChange={(e) => setData('dosage_form', e.target.value)}>
+                                    {['tablet', 'capsule', 'syrup', 'cream', 'injection', 'drops', 'inhaler', 'other'].map((f) => (
+                                        <option key={f} value={f}>{t(f)}</option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field label={t('Rack / Shelf Location')} error={errors.rack_location}>
+                                <Input placeholder="A-01 / FRIDGE-2" value={data.rack_location} onChange={(e) => setData('rack_location', e.target.value)} />
+                            </Field>
+                            <Field label={t('Drug Schedule')} error={errors.drug_schedule}>
+                                <Select
+                                    value={data.drug_schedule}
+                                    onChange={(e) => {
+                                        const sched = e.target.value;
+                                        setData((prev) => ({ ...prev, drug_schedule: sched, requires_prescription: sched !== 'otc' }));
+                                    }}
+                                >
+                                    <option value="otc">OTC (Over the Counter)</option>
+                                    <option value="rx">Rx (Prescription Required)</option>
+                                    <option value="controlled">Controlled (Schedule II-B)</option>
+                                </Select>
+                            </Field>
+                            <Field label={t('Base Unit Name')} error={errors.base_unit_name}>
+                                <Input placeholder="tablet / capsule / ml" value={data.base_unit_name} onChange={(e) => setData('base_unit_name', e.target.value)} />
+                            </Field>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Field label={t('Units / Card')} error={errors.units_per_card}>
+                                    <Input type="number" min="1" value={data.units_per_card} onChange={(e) => setData('units_per_card', e.target.value)} />
+                                </Field>
+                                <Field label={t('Cards / Box')} error={errors.cards_per_box}>
+                                    <Input type="number" min="1" value={data.cards_per_box} onChange={(e) => setData('cards_per_box', e.target.value)} />
+                                </Field>
+                            </div>
+                        </div>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-3">
+                            <div className="flex flex-wrap gap-6">
+                                <Checkbox label={t('Requires Prescription (Rx)')} checked={data.requires_prescription} onChange={(e) => setData('requires_prescription', e.target.checked)} />
+                                <Checkbox label={t('Allow Loose Selling')} checked={data.allow_loose_selling} onChange={(e) => setData('allow_loose_selling', e.target.checked)} />
+                            </div>
+                            <span className="rounded-lg bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                                1 Box = {data.cards_per_box || 1} Cards = {(Number(data.cards_per_box) || 1) * (Number(data.units_per_card) || 1)} {data.base_unit_name || 'units'}
+                            </span>
+                        </div>
+                    </Card>
+                )}
 
                 <Card title={t('Details')}>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
