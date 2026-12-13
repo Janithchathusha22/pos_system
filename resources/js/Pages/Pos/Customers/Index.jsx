@@ -7,8 +7,8 @@ import { money } from '../../../lib/util';
 export default function CustomersIndex({ customers, filters }) {
     const { t } = useT();
     const { tenant } = usePage().props;
-    const isPharmacy = tenant.features?.includes('pharmacy');
-    const loyalty = tenant.features?.includes('loyalty');
+    const isPharmacy = Boolean(tenant?.features?.includes('pharmacy'));
+    const loyalty = Boolean(tenant?.features?.includes('loyalty'));
     const [search, setSearch] = useState(filters.search ?? '');
     const [adding, setAdding] = useState(false);
 
@@ -83,9 +83,9 @@ export default function CustomersIndex({ customers, filters }) {
                                 </>
                             )}
                             {loyalty && <td className="tabular px-4 py-2.5 text-right">{customer.loyalty_points}</td>}
-                            <td className="tabular px-4 py-2.5 text-right">{money(customer.credit_limit, tenant.currency)}</td>
+                            <td className="tabular px-4 py-2.5 text-right">{money(customer.credit_limit, tenant?.currency)}</td>
                             <td className="tabular px-4 py-2.5 text-right">
-                                {Number(customer.balance) > 0 ? <Badge tone="warn">{money(customer.balance, tenant.currency)}</Badge> : money(0, tenant.currency)}
+                                {Number(customer.balance) > 0 ? <Badge tone="warn">{money(customer.balance, tenant?.currency)}</Badge> : money(0, tenant?.currency)}
                             </td>
                         </tr>
                     ))}

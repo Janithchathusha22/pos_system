@@ -86,7 +86,7 @@ class SaleController extends Controller
     public static function receipt(Sale $sale): array
     {
         $sale->loadMissing(
-            'items.product:id,brand_name,generic_name,strength,dosage_form,drug_schedule',
+            'items.product:id,sku,brand_name,generic_name,strength,dosage_form,drug_schedule,warranty_months',
             'items.batch:id,batch_no,expiry_date',
             'payments',
             'customer:id,name,phone,age,gender,allergies,balance,loyalty_points',
@@ -106,11 +106,13 @@ class SaleController extends Controller
                     'sold_qty', 'deducted_base_qty', 'unit_price', 'discount', 'line_total', 'allocations',
                     'dosage_instruction_json', 'note',
                 ]),
+                'sku' => $item->product?->sku,
                 'brand_name' => $item->product?->brand_name,
                 'generic_name' => $item->product?->generic_name,
                 'strength' => $item->product?->strength,
                 'dosage_form' => $item->product?->dosage_form,
                 'drug_schedule' => $item->product?->drug_schedule,
+                'warranty_months' => (int) ($item->product?->warranty_months ?? 0),
                 'batch_no' => $item->batch?->batch_no ?? ($item->allocations[0]['batch_no'] ?? null),
                 'expiry_date' => $item->batch?->expiry_date?->toDateString() ?? ($item->allocations[0]['expiry_date'] ?? null),
             ]),

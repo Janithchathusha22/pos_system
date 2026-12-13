@@ -5,10 +5,10 @@ import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 
 const DEMO_ACCOUNTS = [
-    { label: 'Pharmacy Owner', sub: 'Suwa Pharmacy', email: 'owner@pharmacy.demo', badge: 'Rx' },
-    { label: 'Pharmacy Cashier', sub: 'Counter Staff', email: 'cashier@pharmacy.demo', badge: 'POS' },
-    { label: 'Grocery Owner', sub: 'Lanka Grocery', email: 'owner@grocery.demo', badge: 'Retail' },
-    { label: 'Restaurant Owner', sub: 'Colombo Kitchen', email: 'owner@restaurant.demo', badge: 'KDS' },
+    { label: 'Computer Shop', sub: 'Altrix Tech & PCs', email: 'owner@computer.demo', badge: 'PC · RMA' },
+    { label: 'Pharmacy Owner', sub: 'Suwa Pharmacy', email: 'owner@pharmacy.demo', badge: 'Rx · FEFO' },
+    { label: 'Restaurant', sub: 'Colombo Kitchen', email: 'owner@restaurant.demo', badge: 'KOT · KDS' },
+    { label: 'Supermarket', sub: 'Ceylon Super', email: 'owner@supermarket.demo', badge: 'Retail' },
 ];
 
 export default function Login() {
@@ -26,126 +26,68 @@ export default function Login() {
     };
 
     return (
-        <div className="grid min-h-screen bg-paper lg:grid-cols-12">
-            <Head title={t('Sign in')} />
+        <div className="grid min-h-screen bg-[#f3f6f5] lg:grid-cols-12">
+            <Head title={`${t('Sign in')} · ALTRIX POS`} />
 
-            {/* Left Brand Showcase Panel */}
-            <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-700 via-[#0a4b41] to-[#062e28] p-10 text-white lg:col-span-6 lg:flex xl:col-span-7 xl:p-14">
-                {/* Subtle geometric background accents */}
+            {/* Left Showcase Panel — Built around the official ALTRIX POS Brand Poster */}
+            <aside className="relative hidden flex-col items-center justify-between overflow-hidden bg-gradient-to-b from-[#041d3d] via-[#062852] to-[#03152e] p-6 text-white lg:col-span-6 lg:flex xl:col-span-7 xl:p-8">
                 <div
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 opacity-15"
+                    className="pointer-events-none absolute inset-0 opacity-20"
                     style={{
-                        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.45) 1px, transparent 0)',
-                        backgroundSize: '28px 28px',
+                        backgroundImage: 'radial-gradient(circle at 20% 15%, rgba(250, 188, 15, 0.28), transparent 45%), radial-gradient(circle at 80% 85%, rgba(19, 128, 111, 0.35), transparent 50%)',
                     }}
                 />
-                <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-brand-500/30 blur-3xl" />
-                <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 size-80 rounded-full bg-saffron-500/20 blur-3xl" />
 
-                {/* Top Brand Mark */}
-                <div className="relative z-10 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="flex size-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
-                            <svg className="size-6 text-saffron-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                                <rect x="3" y="3" width="18" height="18" rx="4" strokeOpacity="0.45" />
-                            </svg>
-                        </div>
-                        <div>
-                            <div className="text-sm font-bold uppercase tracking-[0.2em] text-saffron-100">Lanka POS</div>
-                            <div className="text-xs text-brand-100/80">{t('Sri Lankan Pharmacy & Retail Suite')}</div>
-                        </div>
+                {/* Framed Official ALTRIX Promotional Artwork */}
+                <div className="relative z-10 flex w-full flex-1 items-center justify-center py-2">
+                    <div className="relative max-h-[86vh] w-full max-w-[560px] overflow-hidden rounded-3xl border border-white/15 bg-[#041d3d] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] ring-1 ring-amber-400/20">
+                        <img
+                            src="/image/f90b3754-9879-4e2f-bb20-0f31f2cf5925.png"
+                            alt="ALTRIX Smarter Business Solutions — Professional Billing, Clear Records, Better Control"
+                            className="h-full max-h-[84vh] w-full object-contain"
+                        />
                     </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-brand-100 ring-1 ring-white/15">
-                        <span className="size-2 rounded-full bg-emerald-400" />
-                        {t('Offline-Ready')}
+                </div>
+
+                {/* Subtle Trilingual & Multi-Industry Strip */}
+                <div className="relative z-10 mt-2 flex w-full max-w-[560px] flex-wrap items-center justify-between gap-2 px-2 text-xs text-blue-100/80">
+                    <span className="inline-flex items-center gap-2 font-medium">
+                        <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                        <span>{t('Offline-First Cloud & Local POS')}</span>
                     </span>
-                </div>
-
-                {/* Center Value Proposition + Live Clinical Preview */}
-                <div className="relative z-10 my-auto max-w-xl py-8">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-saffron-500/20 px-3 py-1 text-xs font-semibold text-saffron-100 ring-1 ring-saffron-500/40">
-                        <span>NMRA-Aligned</span>
-                        <span aria-hidden>·</span>
-                        <span>FEFO Batch Control</span>
-                        <span aria-hidden>·</span>
-                        <span>Trilingual Rx Labels</span>
-                    </div>
-                    <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
-                        {t('Precision billing & batch control built for Sri Lankan pharmacies.')}
-                    </h2>
-                    <p className="mt-3 text-sm leading-relaxed text-brand-100/85">
-                        {t('Auto-FEFO expiry protection, loose-tablet pricing, generic substitute finder, controlled drug register, and 50mm trilingual dosage stickers.')}
-                    </p>
-
-                    {/* Glassmorphic Live Preview Cards */}
-                    <div className="mt-7 grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-md">
-                            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-100/80">
-                                <span>{t('FEFO Batch Guard')}</span>
-                                <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-emerald-200">AUTO</span>
-                            </div>
-                            <div className="mt-2 font-semibold">Panadol 500mg · Paracetamol</div>
-                            <div className="mt-1 flex items-center justify-between text-xs text-brand-100/80">
-                                <span>Batch B2608 · Rack A-01</span>
-                                <span className="tabular font-semibold text-saffron-100">LKR 4.50 / tab</span>
-                            </div>
-                            <div className="mt-2.5 flex items-center gap-2 text-[11px]">
-                                <span className="rounded-md bg-emerald-500/25 px-2 py-0.5 text-emerald-100">Exp 2027-08 ✓</span>
-                                <span className="rounded-md bg-red-500/30 px-2 py-0.5 text-red-100 line-through">Exp 2026-01 Blocked</span>
-                            </div>
-                        </div>
-
-                        <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-md">
-                            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-100/80">
-                                <span>{t('Dosage Sticker · 50×30mm')}</span>
-                                <span className="rounded bg-saffron-500/30 px-1.5 py-0.5 text-saffron-100">සිං · தமி · EN</span>
-                            </div>
-                            <div className="mt-2 rounded-lg bg-white p-2.5 text-ink shadow-sm">
-                                <div className="flex items-center justify-between text-[10px] font-bold text-brand-700">
-                                    <span>SUWA PHARMACY</span>
-                                    <span>EXP 08/27</span>
-                                </div>
-                                <div className="mt-0.5 text-xs font-bold">Amoxicillin 500mg (15 Caps)</div>
-                                <div className="mt-1 rounded bg-brand-50 px-1.5 py-1 text-[11px] font-semibold text-brand-700" lang="si">
-                                    උදේ 1 · දවල් 1 · රෑ 1 — කෑමට පසු (දින 5)
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Bottom Languages & Capabilities */}
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-brand-100/80">
-                    <div className="flex items-center gap-3 font-medium">
-                        <span>English</span>
-                        <span aria-hidden>·</span>
-                        <span lang="si">සිංහල</span>
-                        <span aria-hidden>·</span>
-                        <span lang="ta">தமிழ்</span>
-                    </div>
-                    <div>{t('Works offline · Prints 80mm receipts & 50mm dosage labels')}</div>
+                    <span className="font-medium">
+                        English · <span lang="si">සිංහල</span> · <span lang="ta">தமிழ்</span>
+                    </span>
                 </div>
             </aside>
 
-            {/* Right Sign-In Form Panel */}
+            {/* Right Clean SaaS Sign-In Panel */}
             <main className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6 xl:col-span-5">
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 lg:hidden">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">+</span>
-                        <span className="text-sm font-bold uppercase tracking-wider text-brand-700">Lanka POS</span>
+                    <div className="flex items-center gap-2.5">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-[#062852] text-sm font-black tracking-tighter text-amber-400 shadow-sm">
+                            AX
+                        </div>
+                        <div>
+                            <div className="text-sm font-extrabold tracking-wider text-ink">
+                                ALTRIX <span className="text-brand-600">POS</span>
+                            </div>
+                            <div className="text-[11px] text-ink-soft">Smarter Business Solutions</div>
+                        </div>
                     </div>
-                    <div className="ml-auto">
-                        <LanguageSwitcher />
-                    </div>
+                    <LanguageSwitcher />
                 </div>
 
                 <div className="mx-auto my-auto w-full max-w-md py-6">
-                    <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+                    <div className="rounded-3xl border border-line/80 bg-surface p-7 shadow-[0_12px_40px_-12px_rgba(16,24,40,0.08)] sm:p-9">
                         <div className="mb-6">
-                            <h1 className="text-2xl font-bold tracking-tight text-ink">{t('Welcome back')}</h1>
-                            <p className="mt-1 text-sm text-ink-soft">{t('Sign in to open your POS terminal and branch dashboard.')}</p>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                                <span className="size-1.5 rounded-full bg-brand-600" />
+                                {t('Multi-Industry POS Platform')}
+                            </span>
+                            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">{t('Welcome back')}</h1>
+                            <p className="mt-1 text-sm text-ink-soft">{t('Sign in to launch your billing counter and live inventory.')}</p>
                         </div>
 
                         <form onSubmit={submit} className="space-y-4">
@@ -154,7 +96,8 @@ export default function Login() {
                                     type="email"
                                     autoFocus
                                     autoComplete="username"
-                                    placeholder="owner@pharmacy.demo"
+                                    placeholder="owner@computer.demo"
+                                    className="h-11 rounded-xl"
                                     value={form.data.email}
                                     onChange={(e) => form.setData('email', e.target.value)}
                                 />
@@ -166,69 +109,80 @@ export default function Login() {
                                         type={showPassword ? 'text' : 'password'}
                                         autoComplete="current-password"
                                         placeholder="••••••••"
-                                        className="pr-16"
+                                        className="h-11 rounded-xl pr-16"
                                         value={form.data.password}
                                         onChange={(e) => form.setData('password', e.target.value)}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword((prev) => !prev)}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-ink-soft hover:bg-paper hover:text-ink"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink-soft hover:bg-paper hover:text-ink"
                                     >
                                         {showPassword ? t('Hide') : t('Show')}
                                     </button>
                                 </div>
                             </Field>
 
-                            <div className="flex items-center justify-between pt-1">
+                            <div className="flex items-center justify-between pt-0.5">
                                 <Checkbox label={t('Remember me')} checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />
-                                <span className="text-xs text-ink-soft">{t('Manager PIN')}: 1234</span>
+                                <span className="rounded-md bg-paper px-2 py-0.5 text-xs font-medium text-ink-soft">{t('PIN')}: 1234</span>
                             </div>
 
-                            <Button type="submit" size="lg" className="mt-2 h-12 w-full" disabled={form.processing}>
-                                {form.processing ? t('Signing in...') : t('Sign in')}
+                            <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full shadow-sm" disabled={form.processing}>
+                                {form.processing ? t('Signing in...') : t('Sign in to Terminal')} →
                             </Button>
                         </form>
 
                         {/* One-Click Demo Quick-Fill */}
                         <div className="mt-6 border-t border-line pt-5">
                             <div className="mb-2.5 flex items-center justify-between">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('Quick Demo Access')}</span>
-                                <span className="text-[11px] text-ink-soft">password: <b>password</b></span>
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{t('Instant Demo Workspaces')}</span>
+                                <span className="text-[11px] text-ink-soft">
+                                    pw: <b className="text-ink">password</b>
+                                </span>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
-                                {DEMO_ACCOUNTS.map((acc) => (
-                                    <button
-                                        key={acc.email}
-                                        type="button"
-                                        onClick={() => fillDemo(acc.email)}
-                                        className={`group rounded-xl border p-2.5 text-left transition ${
-                                            form.data.email === acc.email
-                                                ? 'border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/30'
-                                                : 'border-line bg-paper/50 hover:border-brand-500/50 hover:bg-brand-50/30'
-                                        }`}
-                                    >
-                                        <div className="flex items-center justify-between gap-1">
-                                            <span className="truncate text-xs font-semibold text-ink">{t(acc.label)}</span>
-                                            <span className="rounded bg-brand-100/80 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">{acc.badge}</span>
-                                        </div>
-                                        <div className="mt-0.5 truncate text-[11px] text-ink-soft">{acc.sub}</div>
-                                    </button>
-                                ))}
+                                {DEMO_ACCOUNTS.map((acc) => {
+                                    const selected = form.data.email === acc.email;
+                                    return (
+                                        <button
+                                            key={acc.email}
+                                            type="button"
+                                            onClick={() => fillDemo(acc.email)}
+                                            className={`group rounded-2xl border p-2.5 text-left transition ${
+                                                selected
+                                                    ? 'border-brand-500 bg-brand-50/80 ring-2 ring-brand-500/20'
+                                                    : 'border-line bg-paper/40 hover:border-brand-500/50 hover:bg-brand-50/30'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-1">
+                                                <span className="truncate text-xs font-bold text-ink">{t(acc.label)}</span>
+                                                <span className="shrink-0 rounded-full bg-brand-100/90 px-2 py-0.5 text-[10px] font-bold text-brand-700">
+                                                    {acc.badge}
+                                                </span>
+                                            </div>
+                                            <div className="mt-0.5 truncate text-[11px] text-ink-soft">{acc.sub}</div>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>
 
                     <p className="mt-5 text-center text-sm text-ink-soft">
-                        {t('New shop?')}{' '}
-                        <Link href="/register" className="font-semibold text-brand-600 hover:underline">
+                        {t('Starting a new business?')}{' '}
+                        <Link href="/register" className="font-bold text-brand-600 hover:underline">
                             {t('Create your shop')} →
                         </Link>
                     </p>
                 </div>
 
-                <footer className="text-center text-xs text-ink-soft/75">
-                    Lanka POS · {t('Built for Sri Lankan Pharmacies & Retail Businesses')}
+                <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs text-ink-soft/80">
+                    <span className="font-semibold text-ink/80">ALTRIX POS</span>
+                    <span>·</span>
+                    <span>078 335 6601 / 070 427 6212</span>
+                    <span>·</span>
+                    <span>altix99@gmail.com</span>
                 </footer>
             </main>
         </div>

@@ -14,6 +14,7 @@
 return [
 
     'features' => [
+        'computer' => 'Computer Shop Suite (PC Builder, Repair Jobs, Warranty & RMA)',
         'pharmacy' => 'Clinical Pharmacy Suite (Rx, Controlled Drugs, Dosage Labels)',
         'tables' => 'Restaurant floor map & table orders',
         'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
@@ -30,6 +31,18 @@ return [
     ],
 
     'presets' => [
+
+        'computer' => [
+            'features' => ['computer', 'serials', 'credit_ledger', 'wholesale_price'],
+            'settings' => ['vat_rate' => 0],
+            'categories' => [
+                ['en' => 'Processors & Motherboards', 'si' => 'ප්‍රොසෙසර් සහ මදර්බෝඩ්', 'ta' => 'செயலிகள் & மதர்போர்டுகள்'],
+                ['en' => 'Graphics Cards & RAM', 'si' => 'ග්‍රැෆික් කාඩ් සහ RAM', 'ta' => 'கிராபிக்ஸ் கார்டுகள் & RAM'],
+                ['en' => 'Storage, PSU & Casing', 'si' => 'SSD, බල සැපයුම් සහ කේසින්', 'ta' => 'சேமிப்பகம், PSU & கேசிங்'],
+                ['en' => 'Laptops & Monitors', 'si' => 'ලැප්ටොප් සහ මොනිටර්', 'ta' => 'மடிக்கணினிகள் & மானிட்டர்கள்'],
+                ['en' => 'Accessories & Repairs', 'si' => 'උපාංග සහ අලුත්වැඩියා', 'ta' => 'துணைக்கருவிகள் & பழுதுபார்ப்பு'],
+            ],
+        ],
 
         'restaurant' => [
             'features' => ['tables', 'kitchen', 'service_charge', 'recipes'],

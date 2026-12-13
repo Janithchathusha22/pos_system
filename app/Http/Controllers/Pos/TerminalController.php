@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Doctor;
+use App\Models\PcBuildQuote;
 use App\Models\Product;
 use App\Models\ProductBatch;
+use App\Models\RepairJob;
 use App\Models\RestaurantTable;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
@@ -17,6 +19,7 @@ use App\Services\Pharmacy\UnitConversionService;
 use App\Services\Pos\ShiftService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,9 +31,22 @@ class TerminalController extends Controller
             ? RestaurantTable::find($request->integer('table'))
             : null;
 
+        $quote = ($request->integer('quote') && Schema::hasTable('pc_build_quotes'))
+            ? PcBuildQuote::find($request->integer('quote'))
+            : null;
+
+        $repair = ($request->integer('repair') && Schema::hasTable('repair_jobs'))
+            ? RepairJob::find($request->integer('repair'))
+            : null;
+
         return Inertia::render('Pos/Terminal', [
             'shift' => $shifts->current($request->user())?->only(['id', 'opened_at', 'opening_float']),
             'table' => $table?->only(['id', 'name', 'zone', 'open_order']),
+            'quote' => $quote?->only(['id', 'quote_no', 'build_title', 'customer_id', 'customer_name', 'discount', 'assembly_fee', 'items']),
+            'repair' => $repair?->only(['id', 'job_no', 'customer_id', 'customer_name', 'device_brand_model', 'final_cost', 'estimated_cost', 'advance_paid']),
+            'serviceProductId' => ($quote || $repair)
+                ? Product::where('type', 'service')->where('is_active', true)->value('id')
+                : null,
         ]);
     }
 
@@ -115,6 +131,7 @@ class TerminalController extends Controller
                     'track_stock' => $product->track_stock,
                     'send_to_kitchen' => $product->send_to_kitchen,
                     'warranty_months' => $product->warranty_months,
+                    'meta' => $product->meta ?? [],
                     'stock' => $validBaseStock,
                     'stock_formatted' => $isPharmacy ? $unitConverter->formatBreakdown($product, $validBaseStock) : null,
                     'has_expired_only' => $isPharmacy && $validBatches->isEmpty() && $batches->isNotEmpty(),

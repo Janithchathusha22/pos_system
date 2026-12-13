@@ -29,6 +29,7 @@ class ShopController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:32'],
             'vat_number' => ['nullable', 'string', 'max:32'],
+            'pharmacy_license_no' => ['nullable', 'string', 'max:64'],
             'default_locale' => ['required', Rule::in(array_keys(config('industries.locales')))],
             'vat_rate' => ['required', 'numeric', 'between:0,100'],
             'sscl_rate' => ['required', 'numeric', 'between:0,100'],

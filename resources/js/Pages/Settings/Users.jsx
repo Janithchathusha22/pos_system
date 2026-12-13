@@ -33,7 +33,7 @@ export default function Users({ users, roles }) {
                 title={t('Users & branches')}
                 actions={
                     <>
-                        {auth.user.roles.includes('owner') && (
+                        {(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner')) && (
                             <Button variant="secondary" onClick={() => setBranchModal(true)}>
                                 + {t('Branch')}
                             </Button>

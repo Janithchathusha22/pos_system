@@ -37,7 +37,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'locale' => $user->locale,
-                    'roles' => $user->getRoleNames(),
+                    'roles' => $user->getRoleNames()->values()->all(),
                     'is_manager' => $user->isManager(),
                     'is_owner' => $user->hasRole('owner'),
                 ] : null,

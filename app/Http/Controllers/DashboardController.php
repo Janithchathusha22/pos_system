@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PcBuildQuote;
 use App\Models\Prescription;
 use App\Models\Product;
 use App\Models\ProductBatch;
+use App\Models\RepairJob;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
+use App\Models\WarrantyClaim;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,6 +25,7 @@ class DashboardController extends Controller
         $user = $request->user();
         $branchId = $user->branch_id;
         $isPharmacy = $user->tenant->hasFeature('pharmacy');
+        $isComputer = $user->tenant->hasFeature('computer');
         $isOwner = $user->hasRole('owner');
         $completed = fn () => Sale::where('branch_id', $branchId)->where('status', 'completed');
 
@@ -49,20 +54,36 @@ class DashboardController extends Controller
                 'revenue' => round((float) $row->revenue, 2),
             ]);
 
-        $lowStock = StockLevel::query()
-            ->join('products', 'products.id', '=', 'stock_levels.product_id')
-            ->where('stock_levels.branch_id', $branchId)
-            ->where('products.tenant_id', $user->tenant_id)
-            ->where('products.track_stock', true)
-            ->whereColumn('stock_levels.quantity', '<=', 'products.reorder_level')
-            ->limit(8)
-            ->get(['products.name', 'stock_levels.quantity', 'products.reorder_level', 'products.base_unit'])
-            ->map(fn ($row) => [
-                'name' => Product::translate(json_decode($row->getRawOriginal('name'), true)),
-                'quantity' => (float) $row->quantity,
-                'reorder_level' => (float) $row->reorder_level,
-                'unit' => $row->base_unit,
-            ]);
+        $lowStock = $isPharmacy
+            ? Product::query()
+                ->where('track_stock', true)
+                ->where('is_active', true)
+                ->withSum(['productBatches as valid_stock' => fn ($q) => $q->where('branch_id', $branchId)->fefo()], 'qty_in_base_units')
+                ->get(['id', 'name', 'brand_name', 'strength', 'reorder_level', 'base_unit', 'base_unit_name'])
+                ->filter(fn (Product $p) => (float) ($p->valid_stock ?? 0) <= (float) $p->reorder_level)
+                ->sortBy(fn (Product $p) => (float) ($p->valid_stock ?? 0))
+                ->take(8)
+                ->values()
+                ->map(fn (Product $p) => [
+                    'name' => trim(($p->brand_name ?: $p->translated('name')).' '.($p->strength ?? '')),
+                    'quantity' => (float) ($p->valid_stock ?? 0),
+                    'reorder_level' => (float) $p->reorder_level,
+                    'unit' => $p->base_unit_name ?: $p->base_unit,
+                ])
+            : StockLevel::query()
+                ->join('products', 'products.id', '=', 'stock_levels.product_id')
+                ->where('stock_levels.branch_id', $branchId)
+                ->where('products.tenant_id', $user->tenant_id)
+                ->where('products.track_stock', true)
+                ->whereColumn('stock_levels.quantity', '<=', 'products.reorder_level')
+                ->limit(8)
+                ->get(['products.name', 'stock_levels.quantity', 'products.reorder_level', 'products.base_unit'])
+                ->map(fn ($row) => [
+                    'name' => Product::translate(json_decode($row->getRawOriginal('name'), true)),
+                    'quantity' => (float) $row->quantity,
+                    'reorder_level' => (float) $row->reorder_level,
+                    'unit' => $row->base_unit,
+                ]);
 
         $expiryTabs = null;
         $expiringValue = 0.0;
@@ -127,6 +148,25 @@ class DashboardController extends Controller
                 ])
             : [];
 
+        $computerOps = null;
+        if ($isComputer && Schema::hasTable('repair_jobs') && Schema::hasTable('warranty_claims') && Schema::hasTable('pc_build_quotes')) {
+            $computerOps = [
+                'active_repairs' => RepairJob::where('branch_id', $branchId)->whereIn('status', ['received', 'diagnosing', 'waiting_parts'])->count(),
+                'ready_repairs' => RepairJob::where('branch_id', $branchId)->where('status', 'ready')->count(),
+                'open_rmas' => WarrantyClaim::where('branch_id', $branchId)->whereIn('status', ['received', 'sent_to_supplier'])->count(),
+                'active_quotes' => PcBuildQuote::where('branch_id', $branchId)->whereIn('status', ['draft', 'sent'])->count(),
+                'recent_repairs' => RepairJob::where('branch_id', $branchId)
+                    ->whereNotIn('status', ['collected', 'cancelled'])
+                    ->latest()
+                    ->limit(5)
+                    ->get(['id', 'job_no', 'customer_name', 'device_brand_model', 'status', 'final_cost']),
+                'recent_quotes' => PcBuildQuote::where('branch_id', $branchId)
+                    ->latest()
+                    ->limit(4)
+                    ->get(['id', 'quote_no', 'build_title', 'customer_name', 'total', 'estimated_wattage', 'status']),
+            ];
+        }
+
         return Inertia::render('Dashboard', [
             'stats' => [
                 'revenue' => round($revenue, 2),
@@ -141,6 +181,7 @@ class DashboardController extends Controller
             'lowStock' => $lowStock,
             'expiring' => $expiring,
             'expiryTabs' => $expiryTabs,
+            'computerOps' => $computerOps,
             'recentSales' => Sale::where('branch_id', $branchId)->latest()->limit(6)->get(['id', 'invoice_no', 'total', 'status', 'created_at']),
         ]);
     }

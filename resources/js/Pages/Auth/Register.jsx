@@ -4,16 +4,81 @@ import { Button, Field, Input } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 
-const INDUSTRY_ORDER = ['pharmacy', 'grocery', 'supermarket', 'restaurant', 'hotel', 'phone', 'clothing', 'hardware'];
+const INDUSTRY_ORDER = ['computer', 'pharmacy', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
+
+const INDUSTRY_META = {
+    computer: {
+        badge: 'Tech & PC Suite',
+        tone: 'bg-blue-50 text-blue-700',
+        tagline: 'Serial warranty tracking, Custom PC Builder, Quotations & Repair Jobs',
+        chips: ['S/N Warranty & RMA', 'Custom PC Builder', 'Repair Job Sheets', 'Quotation → POS'],
+        placeholder: 'e.g. Altrix Tech & Custom PCs',
+    },
+    pharmacy: {
+        badge: 'Clinical Suite',
+        tone: 'bg-emerald-50 text-emerald-700',
+        tagline: 'FEFO batch expiry guard, loose-tablet billing, Rx & 50mm dosage stickers',
+        chips: ['FEFO Expiry Guard', 'Box / Card / Tablet', 'Rx & Controlled Log', 'Trilingual Stickers'],
+        placeholder: 'e.g. Suwa Pharmacy & Dispensary',
+    },
+    restaurant: {
+        badge: 'Hospitality',
+        tone: 'bg-amber-50 text-amber-700',
+        tagline: 'Interactive floor tables, live Kitchen Display (KDS), KOT & recipes',
+        chips: ['Floor Map & Tables', 'Kitchen Display (KDS)', 'Recipe BOM', 'Service Charge'],
+        placeholder: 'e.g. Colombo Kitchen & Grill',
+    },
+    supermarket: {
+        badge: 'High-Volume',
+        tone: 'bg-teal-50 text-teal-700',
+        tagline: 'Fast barcode lane, scale EAN-13 weighed produce, loyalty & batches',
+        chips: ['Scale Barcodes', 'Multi-Unit Packs', 'Loyalty Points', 'FEFO Batches'],
+        placeholder: 'e.g. Ceylon Super Mart',
+    },
+    grocery: {
+        tagline: 'Loose weighed goods, bag/kg multi-unit packs & customer khata credit',
+        chips: ['Loose & Weighed', 'Bag / Kg Units', 'Customer Khata'],
+        placeholder: 'e.g. Lanka Fresh Grocery',
+    },
+    phone: {
+        badge: 'IMEI Tracked',
+        tone: 'bg-indigo-50 text-indigo-700',
+        tagline: 'Dual-IMEI scanner, warranty months on receipt & credit accounts',
+        chips: ['IMEI / Serial Scan', 'Warranty Tracking', 'Accessory Bundles'],
+        placeholder: 'e.g. Smart Mobile Hub',
+    },
+    hotel: {
+        tagline: 'Restaurant floor orders, room/guest credit accounts, KOT & mini-bar',
+        chips: ['Tables & KOT', 'Guest Khata', 'Recipe BOM', 'Service Charge'],
+        placeholder: 'e.g. Ella Villa Resort',
+    },
+    clothing: {
+        tagline: 'Size × colour variant matrix generator, barcode tags & loyalty points',
+        chips: ['Size × Colour Matrix', 'Barcode Labels', 'Loyalty Points'],
+        placeholder: 'e.g. Kandy Fashion Studio',
+    },
+    hardware: {
+        tagline: 'Wholesale & contractor pricing tiers, length/bag units & credit ledger',
+        chips: ['Wholesale Pricing', 'Multi-Unit (ft/bag)', 'Contractor Khata'],
+        placeholder: 'e.g. Galle Builders Hardware',
+    },
+};
 
 function IndustryIcon({ type, active }) {
-    const cls = `size-6 ${active ? 'text-brand-600' : 'text-ink-soft'}`;
+    const cls = `size-6 transition ${active ? 'text-brand-600' : 'text-ink-soft group-hover:text-brand-600'}`;
     switch (type) {
+        case 'computer':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <rect x="2" y="3" width="20" height="13" rx="2.5" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8m-4-5v5M6 8h4m-4 3h2m6-3h4" />
+                </svg>
+            );
         case 'pharmacy':
             return (
                 <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v10m5-5H7" />
-                    <rect x="3" y="3" width="18" height="18" rx="4" />
+                    <rect x="3" y="3" width="18" height="18" rx="4.5" />
                 </svg>
             );
         case 'grocery':
@@ -70,9 +135,11 @@ export default function Register({ industries, featureLabels }) {
     const [step, setStep] = useState(1);
     const [showPassword, setShowPassword] = useState(false);
 
+    const defaultIndustry = industries.computer ? 'computer' : 'pharmacy';
+
     const form = useForm({
         shop_name: '',
-        industry: 'pharmacy',
+        industry: defaultIndustry,
         locale,
         phone: '',
         pharmacy_license_no: '',
@@ -106,28 +173,30 @@ export default function Register({ industries, featureLabels }) {
 
     const selectedFeatures = industries[form.data.industry] ?? [];
     const isPharmacy = form.data.industry === 'pharmacy';
+    const isComputer = form.data.industry === 'computer';
+    const currentMeta = INDUSTRY_META[form.data.industry] ?? {};
 
     return (
-        <div className="min-h-screen bg-paper">
-            <Head title={t('Create your shop')} />
+        <div className="min-h-screen bg-[#f3f6f5]">
+            <Head title={`${t('Create your shop')} · ALTRIX POS`} />
 
-            {/* Top Bar */}
-            <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
+            {/* Clean Top Header */}
+            <header className="sticky top-0 z-20 border-b border-line/80 bg-surface/95 backdrop-blur">
                 <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 lg:px-8">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-                            <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m7-7H5" />
-                            </svg>
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-[#062852] text-xs font-black text-amber-400 shadow-sm">
+                            AX
                         </div>
                         <div>
-                            <div className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Lanka POS</div>
-                            <div className="text-sm font-semibold text-ink">{t('Create your shop')}</div>
+                            <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-ink">
+                                ALTRIX <span className="text-brand-600">POS</span>
+                            </div>
+                            <div className="text-xs text-ink-soft">{t('Create your shop workspace')}</div>
                         </div>
                     </div>
                     <div className="flex items-center gap-3">
                         <LanguageSwitcher />
-                        <Link href="/login" className="hidden text-sm font-semibold text-brand-600 hover:underline sm:inline">
+                        <Link href="/login" className="hidden rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-ink hover:bg-paper sm:inline-flex">
                             {t('Sign in')}
                         </Link>
                     </div>
@@ -135,19 +204,15 @@ export default function Register({ industries, featureLabels }) {
             </header>
 
             <main className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
-                {/* Stepper */}
-                <nav aria-label="Progress" className="mb-8">
-                    <ol className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+                {/* Clean Pill Stepper */}
+                <nav aria-label="Progress" className="mb-7">
+                    <ol className="flex items-center justify-between gap-2 rounded-2xl border border-line/80 bg-surface p-3 shadow-[0_4px_20px_-6px_rgba(16,24,40,0.05)] sm:px-6">
                         {steps.map((item, idx) => {
                             const active = step === item.num;
                             const done = step > item.num;
                             return (
                                 <li key={item.num} className="flex flex-1 items-center gap-2 sm:gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setStep(item.num)}
-                                        className="flex items-center gap-2.5 text-left"
-                                    >
+                                    <button type="button" onClick={() => setStep(item.num)} className="flex items-center gap-2.5 text-left">
                                         <span
                                             className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
                                                 done
@@ -176,56 +241,83 @@ export default function Register({ industries, featureLabels }) {
                     {/* Main Step Content */}
                     <div className="lg:col-span-8">
                         {step === 1 && (
-                            <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
-                                <div className="mb-5">
-                                    <h1 className="text-xl font-bold text-ink">{t('Choose your business type')}</h1>
-                                    <p className="mt-1 text-sm text-ink-soft">
-                                        {t('We switch on the right modules for you. You can change them later.')}
-                                    </p>
+                            <section className="rounded-3xl border border-line/80 bg-surface p-5 shadow-[0_8px_30px_-10px_rgba(16,24,40,0.06)] sm:p-7">
+                                <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+                                    <div>
+                                        <h1 className="text-xl font-bold tracking-tight text-ink">{t('Choose your business type')}</h1>
+                                        <p className="mt-1 text-sm text-ink-soft">
+                                            {t('We pre-configure tailored workflows, print layouts, and inventory controls for your industry.')}
+                                        </p>
+                                    </div>
+                                    <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                                        {orderedIndustries.length} {t('Industries')}
+                                    </span>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
                                     {orderedIndustries.map((key) => {
+                                        const meta = INDUSTRY_META[key] ?? {};
                                         const features = industries[key] ?? [];
+                                        const chips = meta.chips ?? features.slice(0, 3).map((f) => featureLabels[f] ?? f);
                                         const active = form.data.industry === key;
-                                        const featured = key === 'pharmacy';
+                                        const label = key === 'computer' ? t('Computer Shop') : t(key);
+
                                         return (
                                             <button
                                                 type="button"
                                                 key={key}
                                                 onClick={() => form.setData('industry', key)}
-                                                className={`relative flex flex-col rounded-xl border p-4 text-left transition ${
+                                                className={`group relative flex flex-col justify-between rounded-2xl border p-4 text-left transition-all ${
                                                     active
-                                                        ? 'border-brand-500 bg-brand-50/70 ring-2 ring-brand-500/20'
-                                                        : 'border-line bg-surface hover:border-brand-500/50 hover:bg-paper/40'
+                                                        ? 'border-brand-500 bg-brand-50/45 shadow-sm ring-2 ring-brand-500/20'
+                                                        : 'border-line/90 bg-surface hover:-translate-y-0.5 hover:border-brand-500/50 hover:shadow-md'
                                                 }`}
                                             >
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <div className={`flex size-10 items-center justify-center rounded-xl ${active ? 'bg-brand-100' : 'bg-paper'}`}>
-                                                        <IndustryIcon type={key} active={active} />
-                                                    </div>
-                                                    {featured ? (
-                                                        <span className="rounded-full bg-saffron-100 px-2.5 py-0.5 text-[11px] font-bold text-saffron-700">
-                                                            {t('Clinical Suite')}
-                                                        </span>
-                                                    ) : (
-                                                        active && (
-                                                            <span className="flex size-5 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
-                                                                ✓
-                                                            </span>
-                                                        )
-                                                    )}
-                                                </div>
-                                                <div className="mt-3 text-base font-bold capitalize text-ink">{t(key)}</div>
-                                                <div className="mt-2 flex flex-wrap gap-1.5">
-                                                    {features.slice(0, 4).map((f) => (
-                                                        <span
-                                                            key={f}
-                                                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                                                                active ? 'bg-white/90 text-brand-700' : 'bg-paper text-ink-soft'
+                                                <div>
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div
+                                                            className={`flex size-11 items-center justify-center rounded-2xl transition ${
+                                                                active ? 'bg-brand-100/90' : 'bg-[#f3f6f5] group-hover:bg-brand-50'
                                                             }`}
                                                         >
-                                                            {t(featureLabels[f] ?? f)}
+                                                            <IndustryIcon type={key} active={active} />
+                                                        </div>
+                                                        {meta.badge ? (
+                                                            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${meta.tone || 'bg-brand-50 text-brand-700'}`}>
+                                                                {t(meta.badge)}
+                                                            </span>
+                                                        ) : (
+                                                            active && (
+                                                                <span className="flex size-5 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
+                                                                    ✓
+                                                                </span>
+                                                            )
+                                                        )}
+                                                    </div>
+
+                                                    <div className="mt-3 flex items-center gap-1.5">
+                                                        <span className="text-base font-bold capitalize text-ink">{label}</span>
+                                                        {active && meta.badge && (
+                                                            <span className="flex size-4 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                                                                ✓
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {meta.tagline && (
+                                                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-soft">{t(meta.tagline)}</p>
+                                                    )}
+                                                </div>
+
+                                                <div className="mt-3 flex flex-wrap gap-1 border-t border-line/60 pt-2.5">
+                                                    {chips.map((chip) => (
+                                                        <span
+                                                            key={chip}
+                                                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                                active ? 'bg-white text-brand-700 ring-1 ring-brand-500/20' : 'bg-[#f3f6f5] text-ink-soft'
+                                                            }`}
+                                                        >
+                                                            {t(chip)}
                                                         </span>
                                                     ))}
                                                 </div>
@@ -234,8 +326,8 @@ export default function Register({ industries, featureLabels }) {
                                     })}
                                 </div>
 
-                                <div className="mt-6 flex justify-end border-t border-line pt-4">
-                                    <Button type="button" size="lg" className="h-11" onClick={() => setStep(2)}>
+                                <div className="mt-6 flex justify-end border-t border-line pt-5">
+                                    <Button type="button" size="lg" className="h-11 rounded-full px-7" onClick={() => setStep(2)}>
                                         {t('Continue to Shop Profile')} →
                                     </Button>
                                 </div>
@@ -243,24 +335,28 @@ export default function Register({ industries, featureLabels }) {
                         )}
 
                         {step === 2 && (
-                            <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+                            <section className="rounded-3xl border border-line/80 bg-surface p-5 shadow-[0_8px_30px_-10px_rgba(16,24,40,0.06)] sm:p-7">
                                 <div className="mb-5">
                                     <h1 className="text-xl font-bold text-ink">{t('Shop details')}</h1>
-                                    <p className="mt-1 text-sm text-ink-soft">{t('This appears on your thermal receipts and dosage labels.')}</p>
+                                    <p className="mt-1 text-sm text-ink-soft">
+                                        {t('This branding appears on your thermal receipts, warranty certificates, and labels.')}
+                                    </p>
                                 </div>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Field label={t('Shop name')} error={form.errors.shop_name} className="sm:col-span-2">
                                         <Input
                                             autoFocus
-                                            placeholder={isPharmacy ? 'e.g. Suwa Pharmacy & Dispensary' : 'e.g. Lanka Super Mart'}
+                                            className="h-11 rounded-xl"
+                                            placeholder={currentMeta.placeholder || 'e.g. Altrix Business Store'}
                                             value={form.data.shop_name}
                                             onChange={(e) => form.setData('shop_name', e.target.value)}
                                         />
                                     </Field>
                                     <Field label={t('Phone')} error={form.errors.phone}>
                                         <Input
-                                            placeholder="0112 345 678"
+                                            className="h-11 rounded-xl"
+                                            placeholder="0112 345 678 / 077 123 4567"
                                             value={form.data.phone}
                                             onChange={(e) => form.setData('phone', e.target.value)}
                                         />
@@ -268,6 +364,7 @@ export default function Register({ industries, featureLabels }) {
                                     {isPharmacy && (
                                         <Field label={t('NMRA / Pharmacy License No. (Optional)')} error={form.errors.pharmacy_license_no}>
                                             <Input
+                                                className="h-11 rounded-xl"
                                                 placeholder="NMRA/PH/2026/00142"
                                                 value={form.data.pharmacy_license_no}
                                                 onChange={(e) => form.setData('pharmacy_license_no', e.target.value)}
@@ -275,7 +372,7 @@ export default function Register({ industries, featureLabels }) {
                                         </Field>
                                     )}
                                     <Field label={t('Default language')} error={form.errors.locale} className="sm:col-span-2">
-                                        <div className="grid grid-cols-3 gap-2">
+                                        <div className="grid grid-cols-3 gap-2.5">
                                             {Object.entries(locales).map(([code, label]) => (
                                                 <button
                                                     type="button"
@@ -295,11 +392,11 @@ export default function Register({ industries, featureLabels }) {
                                     </Field>
                                 </div>
 
-                                <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
-                                    <Button type="button" variant="secondary" onClick={() => setStep(1)}>
+                                <div className="mt-6 flex items-center justify-between border-t border-line pt-5">
+                                    <Button type="button" variant="secondary" className="rounded-full" onClick={() => setStep(1)}>
                                         ← {t('Back')}
                                     </Button>
-                                    <Button type="button" size="lg" className="h-11" onClick={() => setStep(3)}>
+                                    <Button type="button" size="lg" className="h-11 rounded-full px-7" onClick={() => setStep(3)}>
                                         {t('Continue to Owner Account')} →
                                     </Button>
                                 </div>
@@ -307,11 +404,11 @@ export default function Register({ industries, featureLabels }) {
                         )}
 
                         {step === 3 && (
-                            <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+                            <section className="rounded-3xl border border-line/80 bg-surface p-5 shadow-[0_8px_30px_-10px_rgba(16,24,40,0.06)] sm:p-7">
                                 <div className="mb-5">
                                     <h1 className="text-xl font-bold text-ink">{t('Owner account')}</h1>
                                     <p className="mt-1 text-sm text-ink-soft">
-                                        {t('Create the primary administrator account. You can add pharmacists and cashiers later.')}
+                                        {t('Create the primary administrator account. You can add technicians, pharmacists, and cashiers later.')}
                                     </p>
                                 </div>
 
@@ -319,7 +416,8 @@ export default function Register({ industries, featureLabels }) {
                                     <Field label={t('Your name')} error={form.errors.owner_name}>
                                         <Input
                                             autoFocus
-                                            placeholder="Dr. Kasun Perera"
+                                            className="h-11 rounded-xl"
+                                            placeholder="Kasun Perera"
                                             value={form.data.owner_name}
                                             onChange={(e) => form.setData('owner_name', e.target.value)}
                                         />
@@ -327,7 +425,8 @@ export default function Register({ industries, featureLabels }) {
                                     <Field label={t('Email')} error={form.errors.email}>
                                         <Input
                                             type="email"
-                                            placeholder="owner@mypharmacy.lk"
+                                            className="h-11 rounded-xl"
+                                            placeholder="owner@myshop.lk"
                                             value={form.data.email}
                                             onChange={(e) => form.setData('email', e.target.value)}
                                         />
@@ -336,14 +435,14 @@ export default function Register({ industries, featureLabels }) {
                                         <div className="relative">
                                             <Input
                                                 type={showPassword ? 'text' : 'password'}
-                                                className="pr-14"
+                                                className="h-11 rounded-xl pr-14"
                                                 value={form.data.password}
                                                 onChange={(e) => form.setData('password', e.target.value)}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword((prev) => !prev)}
-                                                className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-xs font-semibold text-ink-soft hover:bg-paper"
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-ink-soft hover:bg-paper"
                                             >
                                                 {showPassword ? t('Hide') : t('Show')}
                                             </button>
@@ -352,18 +451,19 @@ export default function Register({ industries, featureLabels }) {
                                     <Field label={t('Confirm password')}>
                                         <Input
                                             type={showPassword ? 'text' : 'password'}
+                                            className="h-11 rounded-xl"
                                             value={form.data.password_confirmation}
                                             onChange={(e) => form.setData('password_confirmation', e.target.value)}
                                         />
                                     </Field>
                                 </div>
 
-                                <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
-                                    <Button type="button" variant="secondary" onClick={() => setStep(2)}>
+                                <div className="mt-6 flex items-center justify-between border-t border-line pt-5">
+                                    <Button type="button" variant="secondary" className="rounded-full" onClick={() => setStep(2)}>
                                         ← {t('Back')}
                                     </Button>
-                                    <Button type="submit" size="lg" className="h-11" disabled={form.processing}>
-                                        {form.processing ? t('Creating shop...') : t('Launch My Shop')}
+                                    <Button type="submit" size="lg" className="h-11 rounded-full px-8" disabled={form.processing}>
+                                        {form.processing ? t('Creating shop...') : t('Launch My Shop')} →
                                     </Button>
                                 </div>
                             </section>
@@ -372,34 +472,46 @@ export default function Register({ industries, featureLabels }) {
 
                     {/* Right Sticky Live Preview Sidebar */}
                     <aside className="space-y-4 lg:col-span-4">
-                        <div className="sticky top-24 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+                        <div className="sticky top-24 rounded-3xl border border-line/80 bg-surface p-5 shadow-[0_8px_30px_-10px_rgba(16,24,40,0.06)]">
                             <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-brand-600">{t('Live Receipt Preview')}</span>
-                                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-brand-700">
-                                    {t(form.data.industry)}
+                                <span className="text-xs font-bold uppercase tracking-wider text-brand-600">{t('Live Print Preview')}</span>
+                                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold capitalize text-brand-700">
+                                    {form.data.industry === 'computer' ? t('Computer Shop') : t(form.data.industry)}
                                 </span>
                             </div>
 
-                            {/* Thermal Paper Preview */}
-                            <div className="mt-4 rounded-xl border border-dashed border-line bg-paper p-4 font-mono text-xs">
+                            {/* Thermal / Invoice Paper Preview */}
+                            <div className="mt-4 rounded-2xl border border-dashed border-line bg-[#f8faf9] p-4 font-mono text-xs">
                                 <div className="text-center">
                                     <div className="text-sm font-bold text-ink">
-                                        {form.data.shop_name || (isPharmacy ? 'SUWA PHARMACY' : 'LANKA POS SHOP')}
+                                        {form.data.shop_name || (isComputer ? 'ALTRIX TECH & PC' : isPharmacy ? 'SUWA PHARMACY' : 'ALTRIX POS STORE')}
                                     </div>
                                     <div className="mt-0.5 text-[11px] text-ink-soft">{form.data.phone || '0112 345 678'}</div>
                                     {isPharmacy && form.data.pharmacy_license_no && (
-                                        <div className="text-[10px] text-ink-soft">Lic: {form.data.pharmacy_license_no}</div>
+                                        <div className="text-[10px] text-ink-soft">NMRA: {form.data.pharmacy_license_no}</div>
                                     )}
                                 </div>
                                 <div className="my-2.5 border-t border-dashed border-line" />
-                                {isPharmacy ? (
+
+                                {isComputer ? (
+                                    <div className="space-y-1 text-[11px]">
+                                        <div className="flex justify-between font-semibold">
+                                            <span>ASUS Dual RTX 4060 8GB</span>
+                                            <span className="tabular">118,500.00</span>
+                                        </div>
+                                        <div className="text-[10px] text-ink-soft">S/N: SN-RTX4060-88412</div>
+                                        <div className="mt-2 rounded-lg bg-blue-50 p-1.5 font-sans text-[10px] font-bold text-blue-700">
+                                            ✓ 36 Months Agent Warranty (Valid till 2029)
+                                        </div>
+                                    </div>
+                                ) : isPharmacy ? (
                                     <div className="space-y-1 text-[11px]">
                                         <div className="flex justify-between">
                                             <span>Panadol 500mg × 1 card</span>
-                                            <span className="tabular font-semibold">45.00</span>
+                                            <span className="tabular font-semibold">54.00</span>
                                         </div>
-                                        <div className="text-[10px] text-ink-soft">Batch B2608 · Exp 2027-08</div>
-                                        <div className="mt-2 rounded bg-brand-50 p-1.5 text-[10px] font-sans font-semibold text-brand-700" lang={form.data.locale}>
+                                        <div className="text-[10px] text-ink-soft">Batch B27010 · Exp 2028-02</div>
+                                        <div className="mt-2 rounded-lg bg-brand-50 p-1.5 font-sans text-[10px] font-semibold text-brand-700" lang={form.data.locale}>
                                             {form.data.locale === 'si'
                                                 ? 'උදේ 1 · දවල් 1 · රෑ 1 — කෑමට පසු'
                                                 : form.data.locale === 'ta'
@@ -411,24 +523,25 @@ export default function Register({ industries, featureLabels }) {
                                     <div className="space-y-1 text-[11px]">
                                         <div className="flex justify-between">
                                             <span>Sample Item × 1</span>
-                                            <span className="tabular font-semibold">240.00</span>
+                                            <span className="tabular font-semibold">1,450.00</span>
                                         </div>
                                     </div>
                                 )}
+
                                 <div className="my-2.5 border-t border-dashed border-line" />
                                 <div className="text-center font-sans text-[11px] text-ink-soft" lang={form.data.locale}>
                                     {form.data.locale === 'si'
                                         ? 'ස්තූතියි! නැවත එන්න.'
                                         : form.data.locale === 'ta'
                                           ? 'நன்றி! மீண்டும் வருக.'
-                                          : 'Thank you! Come again.'}
+                                          : 'Thank you! Powered by ALTRIX POS.'}
                                 </div>
                             </div>
 
                             {/* Active Modules List */}
                             <div className="mt-4">
-                                <div className="text-xs font-semibold text-ink">{t('Included Modules')}</div>
-                                <ul className="mt-2 space-y-1.5 text-xs text-ink-soft">
+                                <div className="text-xs font-bold text-ink">{t('Activated Modules')}</div>
+                                <ul className="mt-2.5 space-y-1.5 text-xs text-ink-soft">
                                     {selectedFeatures.map((f) => (
                                         <li key={f} className="flex items-center gap-2">
                                             <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-bold text-brand-600">
@@ -442,7 +555,7 @@ export default function Register({ industries, featureLabels }) {
 
                             <div className="mt-5 border-t border-line pt-4 text-center text-xs text-ink-soft">
                                 {t('Already have an account?')}{' '}
-                                <Link href="/login" className="font-semibold text-brand-600 hover:underline">
+                                <Link href="/login" className="font-bold text-brand-600 hover:underline">
                                     {t('Sign in')}
                                 </Link>
                             </div>

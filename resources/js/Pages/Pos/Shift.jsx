@@ -71,7 +71,7 @@ export default function Shift({ shift, report, history }) {
             ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card title={t('X report (live)')}>
-                        <ReportLines report={report} currency={tenant.currency} t={t} />
+                        <ReportLines report={report} currency={tenant?.currency} t={t} />
                     </Card>
                     <div className="space-y-4">
                         <Card title={t('Cash drop / payout')}>
@@ -121,8 +121,8 @@ export default function Shift({ shift, report, history }) {
                         <tr key={row.id}>
                             <td className="px-4 py-2.5">{row.user?.name}</td>
                             <td className="px-4 py-2.5 text-ink-soft">{new Date(row.closed_at).toLocaleString('en-GB')}</td>
-                            <td className="tabular px-4 py-2.5 text-right">{money(row.expected_cash, tenant.currency)}</td>
-                            <td className="tabular px-4 py-2.5 text-right">{money(row.counted_cash, tenant.currency)}</td>
+                            <td className="tabular px-4 py-2.5 text-right">{money(row.expected_cash, tenant?.currency)}</td>
+                            <td className="tabular px-4 py-2.5 text-right">{money(row.counted_cash, tenant?.currency)}</td>
                             <td className="px-4 py-2.5 text-right">
                                 <Link href={`/pos/shifts/${row.id}`} className="font-semibold text-brand-700 hover:underline">
                                     {t('Z report')}

@@ -8,10 +8,11 @@ const TYPE_FEATURE = { batch: 'batches', serial: 'serials', variant: 'variants',
 export default function ProductForm({ product, categories, ingredients, productTypes }) {
     const { t, tr } = useT();
     const { tenant } = usePage().props;
-    const features = tenant.features;
+    const features = tenant?.features ?? [];
     const editing = Boolean(product);
 
     const isPharmacy = features.includes('pharmacy');
+    const isComputer = features.includes('computer');
 
     const form = useForm({
         name: product?.name ?? { en: '', si: '', ta: '' },
@@ -41,6 +42,12 @@ export default function ProductForm({ product, categories, ingredients, productT
         reorder_level: product?.reorder_level ?? '',
         warranty_months: product?.warranty_months ?? '',
         opening_stock: '',
+        meta: {
+            pc_slot: product?.meta?.pc_slot ?? '',
+            socket: product?.meta?.socket ?? '',
+            ram_type: product?.meta?.ram_type ?? '',
+            wattage: product?.meta?.wattage ?? '',
+        },
         units: product?.units?.map(({ name, factor, barcode, sell_price }) => ({ name, factor, barcode: barcode ?? '', sell_price })) ?? [],
         variants: product?.variants?.map(({ id, options, sku, barcode, cost_price, sell_price }) => ({ id, options, sku: sku ?? '', barcode: barcode ?? '', cost_price, sell_price })) ?? [],
         recipe: product?.recipe_items?.map(({ ingredient_id, quantity }) => ({ ingredient_id, quantity })) ?? [],
@@ -209,7 +216,7 @@ export default function ProductForm({ product, categories, ingredients, productT
                         <Field label={t('Reorder level')} error={errors.reorder_level}>
                             <Input type="number" min="0" step="any" value={data.reorder_level} onChange={(e) => setData('reorder_level', e.target.value)} />
                         </Field>
-                        {(data.type === 'serial' || features.includes('serials')) && (
+                        {(data.type === 'serial' || features.includes('serials') || isComputer) && (
                             <Field label={t('Warranty (months)')} error={errors.warranty_months}>
                                 <Input type="number" min="0" value={data.warranty_months} onChange={(e) => setData('warranty_months', e.target.value)} />
                             </Field>
@@ -299,6 +306,32 @@ export default function ProductForm({ product, categories, ingredients, productT
                                 </div>
                             );
                         })}
+                    </Card>
+                )}
+
+                {isComputer && (
+                    <Card title={t('PC Component Specs (for Custom PC Builder)')}>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Field label={t('Component Slot')}>
+                                <Select value={data.meta.pc_slot} onChange={(e) => setData('meta', { ...data.meta, pc_slot: e.target.value })}>
+                                    <option value="">— {t('Not a PC part')} —</option>
+                                    {['cpu', 'motherboard', 'ram', 'gpu', 'storage', 'psu', 'casing', 'cooler', 'monitor', 'peripheral'].map((s) => (
+                                        <option key={s} value={s}>
+                                            {s.toUpperCase()}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field label={t('CPU / Board Socket')} hint="AM5 · AM4 · LGA1700">
+                                <Input value={data.meta.socket} onChange={(e) => setData('meta', { ...data.meta, socket: e.target.value })} />
+                            </Field>
+                            <Field label={t('Memory Type')} hint="DDR4 · DDR5">
+                                <Input value={data.meta.ram_type} onChange={(e) => setData('meta', { ...data.meta, ram_type: e.target.value })} />
+                            </Field>
+                            <Field label={t('TDP / PSU Wattage (W)')} hint={t('PSU: rated output · others: power draw')}>
+                                <Input type="number" min="0" value={data.meta.wattage} onChange={(e) => setData('meta', { ...data.meta, wattage: e.target.value === '' ? '' : Number(e.target.value) })} />
+                            </Field>
+                        </div>
                     </Card>
                 )}
 

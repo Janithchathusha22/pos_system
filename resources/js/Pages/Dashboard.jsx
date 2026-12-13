@@ -4,10 +4,11 @@ import { Badge, Button, Card, Empty, PageHeader } from '../Components/ui';
 import { useT } from '../lib/i18n';
 import { money, num } from '../lib/util';
 
-export default function Dashboard({ stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales }) {
+export default function Dashboard({ stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps }) {
     const { t } = useT();
     const { tenant, auth } = usePage().props;
     const isPharmacy = tenant?.features?.includes('pharmacy');
+    const isComputer = tenant?.features?.includes('computer');
     const isOwner = Boolean(auth.user?.is_owner);
     const peak = Math.max(1, ...last7.map((day) => day.total));
     const currency = tenant?.currency;
@@ -33,7 +34,9 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
               isOwner
                   ? { label: t('Gross profit'), value: money(stats.gross_profit ?? 0, currency), accent: 'border-l-emerald-600' }
                   : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
-              { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
+              isComputer
+                  ? { label: t('Repairs Ready'), value: num(computerOps?.ready_repairs ?? 0, 0), accent: 'border-l-brand-500' }
+                  : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
           ];
 
     const activeExpiryList = expiryTabs ? (expiryTabs[expiryTab] ?? []) : [];
@@ -51,14 +54,84 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
                 }
             />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {tiles.map((tile) => (
-                    <div key={tile.label} className={`rounded-xl border border-line border-l-4 bg-surface p-4 ${tile.accent}`}>
-                        <div className="text-xs font-medium text-ink-soft">{tile.label}</div>
-                        <div className="tabular mt-1 text-xl font-bold">{tile.value}</div>
+            <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {tiles.map((tile, i) => (
+                    <div
+                        key={tile.label}
+                        className={`relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_-14px_rgba(16,24,40,0.35)] ${
+                            i === 0 ? 'bg-gradient-to-br from-brand-600 to-emerald-800 text-white' : 'border border-line/80 bg-surface'
+                        }`}
+                    >
+                        <div className={`pointer-events-none absolute -top-8 -right-8 size-24 rounded-full ${i === 0 ? 'bg-white/10' : 'bg-brand-50'}`} />
+                        <div className={`relative text-[11px] font-semibold uppercase tracking-wider ${i === 0 ? 'text-emerald-100' : 'text-ink-soft'}`}>{tile.label}</div>
+                        <div className={`tabular relative mt-1.5 text-2xl font-extrabold tracking-tight ${i === 0 ? '' : tile.accent.includes('text-danger') ? 'text-danger-600' : ''}`}>
+                            {tile.value}
+                        </div>
                     </div>
                 ))}
             </div>
+
+            {isComputer && computerOps && (
+                <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
+                    <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+                    <div className="pointer-events-none absolute -top-20 -right-10 size-72 rounded-full bg-violet-500/25 blur-3xl" />
+                    <div className="relative flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">
+                            <span className="pulse-dot size-1.5 rounded-full bg-emerald-400" /> {t('Tech Shop Operations')}
+                        </div>
+                        <div className="flex gap-2">
+                            <Link href="/computer/pc-builder" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('PC Builder')}
+                            </Link>
+                            <Link href="/computer/repairs" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('Repairs')}
+                            </Link>
+                            <Link href="/computer/warranties" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('Warranty')}
+                            </Link>
+                        </div>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t('Active Repairs'), value: computerOps.active_repairs, tone: 'text-violet-300' },
+                            { label: t('Ready for Pickup'), value: computerOps.ready_repairs, tone: 'text-emerald-300' },
+                            { label: t('Open RMA Claims'), value: computerOps.open_rmas, tone: 'text-sky-300' },
+                            { label: t('Open PC Quotes'), value: computerOps.active_quotes, tone: 'text-amber-300' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</div>
+                                <div className={`tabular mt-1 text-3xl font-black ${s.tone}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="relative mt-4 grid gap-3 lg:grid-cols-2">
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('On the bench')}</div>
+                            {computerOps.recent_repairs.length === 0 && <div className="py-3 text-xs text-slate-500">—</div>}
+                            {computerOps.recent_repairs.map((r) => (
+                                <Link key={r.id} href="/computer/repairs" className="flex items-center justify-between rounded-xl px-2 py-1.5 text-xs hover:bg-white/5">
+                                    <span className="min-w-0 truncate">
+                                        <span className="font-mono text-slate-400">{r.job_no}</span> · <b>{r.device_brand_model}</b> · {r.customer_name}
+                                    </span>
+                                    <span className="ml-2 shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase">{r.status.replace('_', ' ')}</span>
+                                </Link>
+                            ))}
+                        </div>
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Latest PC quotes')}</div>
+                            {computerOps.recent_quotes.length === 0 && <div className="py-3 text-xs text-slate-500">—</div>}
+                            {computerOps.recent_quotes.map((q) => (
+                                <Link key={q.id} href="/computer/pc-builder" className="flex items-center justify-between rounded-xl px-2 py-1.5 text-xs hover:bg-white/5">
+                                    <span className="min-w-0 truncate">
+                                        <span className="font-mono text-slate-400">{q.quote_no}</span> · <b>{q.build_title}</b>
+                                    </span>
+                                    <span className="tabular ml-2 shrink-0 font-bold text-emerald-300">{money(q.total, currency)}</span>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            )}
 
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
                 <Card title={t('Last 7 days')} className="lg:col-span-2">
@@ -67,7 +140,7 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
                             <div key={index} className="flex flex-1 flex-col items-center gap-1">
                                 <div className="tabular text-[11px] text-ink-soft">{day.total > 0 ? num(day.total / 1000, 1) + 'k' : ''}</div>
                                 <div
-                                    className={`w-full max-w-12 rounded-t-md ${index === last7.length - 1 ? 'bg-brand-600' : 'bg-brand-100'}`}
+                                    className={`w-full max-w-12 rounded-t-xl transition-all ${index === last7.length - 1 ? 'bg-gradient-to-t from-brand-700 to-emerald-400 shadow-[0_8px_20px_-8px_rgba(15,106,92,0.7)]' : 'bg-gradient-to-t from-brand-100 to-brand-50 hover:from-brand-500/50'}`}
                                     style={{ height: `${Math.max(2, (day.total / peak) * 130)}px` }}
                                     title={money(day.total, currency)}
                                 />

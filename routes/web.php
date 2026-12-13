@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterShopController;
+use App\Http\Controllers\Computer\PcBuilderController;
+use App\Http\Controllers\Computer\RepairJobController;
+use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\GrnController;
@@ -36,8 +39,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [RegisterShopController::class, 'store']);
 });
 
+Route::match(['get', 'post'], '/logout', [LoginController::class, 'destroy'])->name('logout');
+
 Route::middleware('auth')->group(function () {
-    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::post('/branch', [PreferenceController::class, 'branch'])->name('branch.switch');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -75,6 +79,21 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/prescriptions', [PrescriptionController::class, 'index'])->name('prescriptions.index');
         Route::post('/prescriptions', [PrescriptionController::class, 'store'])->name('prescriptions.store');
+    });
+
+    /* ---------------- Computer & Tech Shop module ---------------- */
+    Route::prefix('computer')->name('computer.')->middleware('feature:computer')->group(function () {
+        Route::get('/pc-builder', [PcBuilderController::class, 'index'])->name('pc-builder.index');
+        Route::post('/pc-builder', [PcBuilderController::class, 'store'])->name('pc-builder.store');
+        Route::patch('/pc-builder/{quote}', [PcBuilderController::class, 'updateStatus'])->name('pc-builder.status');
+
+        Route::get('/repairs', [RepairJobController::class, 'index'])->name('repairs.index');
+        Route::post('/repairs', [RepairJobController::class, 'store'])->name('repairs.store');
+        Route::put('/repairs/{repair}', [RepairJobController::class, 'update'])->name('repairs.update');
+
+        Route::get('/warranties', [WarrantyController::class, 'index'])->name('warranties.index');
+        Route::post('/warranties', [WarrantyController::class, 'store'])->name('warranties.store');
+        Route::put('/warranties/{claim}', [WarrantyController::class, 'update'])->name('warranties.update');
     });
 
     /* ---------------- Catalog & Inventory module ---------------- */

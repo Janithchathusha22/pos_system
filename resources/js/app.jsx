@@ -6,7 +6,7 @@ import AppLayout from './Layouts/AppLayout';
 const pages = import.meta.glob('./Pages/**/*.jsx', { eager: true });
 
 createInertiaApp({
-    title: (title) => (title ? `${title} · Lanka POS` : 'Lanka POS'),
+    title: (title) => (title ? `${title} · ALTRIX POS` : 'ALTRIX POS'),
     resolve: (name) => {
         const page = pages[`./Pages/${name}.jsx`];
         if (!page) {

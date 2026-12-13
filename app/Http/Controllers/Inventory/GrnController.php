@@ -22,7 +22,10 @@ class GrnController extends Controller
     public function index(): Response
     {
         return Inertia::render('Inventory/Grns/Index', [
-            'grns' => Grn::with('supplier:id,name,company_name')->withCount('items')->latest()->paginate(25),
+            'grns' => Grn::with([
+                'supplier:id,name,company_name',
+                'items.product:id,name,brand_name,strength,base_unit,base_unit_name',
+            ])->withCount('items')->latest()->paginate(25),
         ]);
     }
 

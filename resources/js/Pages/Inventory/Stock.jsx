@@ -12,7 +12,7 @@ function daysUntil(date) {
 export default function Stock({ movements, batches, pharmacyBatches = [], products }) {
     const { t, tr } = useT();
     const { tenant } = usePage().props;
-    const isPharmacy = tenant.features?.includes('pharmacy');
+    const isPharmacy = Boolean(tenant?.features?.includes('pharmacy'));
     const [tab, setTab] = useState('all');
     const form = useForm({ product_id: '', quantity: '', note: '' });
 
@@ -89,7 +89,7 @@ export default function Stock({ movements, batches, pharmacyBatches = [], produc
                                             )}
                                         </td>
                                         <td className="px-4 py-2.5 text-xs font-semibold">{b.stock_formatted}</td>
-                                        <td className="tabular px-4 py-2.5 text-right">{money(b.mrp_per_unit, tenant.currency)}</td>
+                                        <td className="tabular px-4 py-2.5 text-right">{money(b.mrp_per_unit, tenant?.currency)}</td>
                                         <td className="px-4 py-2.5 text-right">
                                             <Link href={`/inventory/returns?batch_id=${b.id}`} className="text-xs font-semibold text-brand-600 hover:underline">
                                                 {t('Return')}
@@ -100,7 +100,7 @@ export default function Stock({ movements, batches, pharmacyBatches = [], produc
                             </Table>
                         </Card>
                     ) : (
-                        tenant.features.includes('batches') && (
+                        tenant?.features?.includes('batches') && (
                             <Card title={t('Batches by expiry (FEFO)')} padded={false}>
                                 <Table head={[t('Product'), t('Batch'), t('Expiry'), { label: t('Quantity'), right: true }]} empty={batches.length === 0 && <Empty>{t('No batch stock.')}</Empty>}>
                                     {batches.map((batch) => {

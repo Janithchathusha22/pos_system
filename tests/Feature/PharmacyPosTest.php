@@ -287,4 +287,70 @@ class PharmacyPosTest extends TestCase
         $this->assertEquals(400.0, (float) $batch->fresh()->qty_in_base_units);
         $this->assertEquals(3200.0, (float) $supplier->fresh()->balance_due);
     }
+
+    public function test_cashier_discount_above_five_percent_requires_manager_pin_and_logout_works(): void
+    {
+        $owner = $this->createPharmacyOwner();
+
+        $cashier = \App\Models\User::create([
+            'tenant_id' => $owner->tenant_id,
+            'branch_id' => $owner->branch_id,
+            'name' => 'Counter Cashier',
+            'email' => 'cashier@test.lk',
+            'password' => 'password123',
+        ]);
+        $cashier->assignRole('cashier');
+
+        $med = Product::create([
+            'name' => ['en' => 'Panadol 500mg'],
+            'brand_name' => 'Panadol',
+            'type' => 'batch',
+            'base_unit' => 'tablet',
+            'base_unit_name' => 'tablet',
+            'units_per_card' => 10,
+            'cards_per_box' => 10,
+            'sell_price' => 10,
+            'track_stock' => true,
+        ]);
+
+        ProductBatch::create([
+            'tenant_id' => $owner->tenant_id,
+            'branch_id' => $owner->branch_id,
+            'product_id' => $med->id,
+            'batch_no' => 'B-PIN',
+            'expiry_date' => today()->addYear(),
+            'mrp_per_unit' => 10,
+            'qty_in_base_units' => 100,
+        ]);
+
+        $this->actingAs($cashier);
+
+        // 20% discount without PIN must fail for Cashier
+        try {
+            app(CheckoutService::class)->checkout($cashier, [
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [['product_id' => $med->id, 'sold_unit_type' => 'unit', 'quantity' => 10]],
+                'discount' => 20,
+                'payments' => [['method' => 'cash', 'amount' => 80]],
+            ]);
+            $this->fail('Cashier >5% discount without PIN should be blocked.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('discount_pin', $e->errors());
+        }
+
+        // Same 20% discount with valid Owner PIN (1234) succeeds
+        $sale = app(CheckoutService::class)->checkout($cashier, [
+            'idempotency_key' => (string) Str::uuid(),
+            'items' => [['product_id' => $med->id, 'sold_unit_type' => 'unit', 'quantity' => 10]],
+            'discount' => 20,
+            'discount_pin' => '1234',
+            'payments' => [['method' => 'cash', 'amount' => 80]],
+        ]);
+        $this->assertEquals(80.0, (float) $sale->total);
+
+        // Logout works via both POST and Inertia X-Inertia header
+        $response = $this->withHeader('X-Inertia', 'true')->post('/logout');
+        $response->assertStatus(409);
+        $this->assertGuest();
+    }
 }

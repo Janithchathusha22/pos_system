@@ -60,7 +60,7 @@ export default function SalesIndex({ sales, filters }) {
                             <td className="px-4 py-2.5">{sale.user?.name}</td>
                             <td className="px-4 py-2.5">{sale.customer?.name ?? '—'}</td>
                             <td className="px-4 py-2.5 capitalize">{t(sale.order_type)}</td>
-                            <td className="tabular px-4 py-2.5 text-right font-semibold">{money(sale.total, tenant.currency)}</td>
+                            <td className="tabular px-4 py-2.5 text-right font-semibold">{money(sale.total, tenant?.currency)}</td>
                         </tr>
                     ))}
                 </Table>

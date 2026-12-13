@@ -5,11 +5,12 @@ import { useT } from '../../lib/i18n';
 export default function ShopSettings({ settings, featureLabels }) {
     const { t } = useT();
     const { auth, locales } = usePage().props;
-    const isOwner = auth.user.roles.includes('owner');
+    const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
     const form = useForm({
         name: settings.name,
         phone: settings.phone ?? '',
         vat_number: settings.vat_number ?? '',
+        pharmacy_license_no: settings.pharmacy_license_no ?? '',
         default_locale: settings.default_locale,
         vat_rate: settings.vat_rate,
         sscl_rate: settings.sscl_rate,
@@ -48,6 +49,11 @@ export default function ShopSettings({ settings, featureLabels }) {
                             <Field label={t('VAT registration no.')}>
                                 <Input value={data.vat_number} onChange={(e) => setData('vat_number', e.target.value)} />
                             </Field>
+                            {data.features.includes('pharmacy') && (
+                                <Field label={t('NMRA / Pharmacy License No.')}>
+                                    <Input placeholder="NMRA/PH/2026/00142" value={data.pharmacy_license_no} onChange={(e) => setData('pharmacy_license_no', e.target.value)} />
+                                </Field>
+                            )}
                             <Field label={t('Default language')}>
                                 <Select value={data.default_locale} onChange={(e) => setData('default_locale', e.target.value)}>
                                     {Object.entries(locales).map(([code, label]) => (

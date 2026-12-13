@@ -48,6 +48,7 @@ class CheckoutRequest extends FormRequest
             $prefix.'payments.*.amount' => ['required', 'numeric', 'min:0'],
             $prefix.'payments.*.reference' => ['nullable', 'string', 'max:64'],
             $prefix.'discount' => ['nullable', 'numeric', 'min:0'],
+            $prefix.'discount_pin' => ['nullable', 'string', 'max:12'],
             $prefix.'customer_id' => ['nullable', 'integer'],
             $prefix.'prescription_id' => ['nullable', 'integer'],
             $prefix.'prescription' => ['nullable', 'array'],

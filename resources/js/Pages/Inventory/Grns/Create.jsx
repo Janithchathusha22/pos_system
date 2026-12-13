@@ -7,7 +7,7 @@ import { money, num } from '../../../lib/util';
 export default function GrnCreate({ suppliers, products }) {
     const { t, tr } = useT();
     const { tenant } = usePage().props;
-    const isPharmacy = tenant.features?.includes('pharmacy');
+    const isPharmacy = Boolean(tenant?.features?.includes('pharmacy'));
     const [lookup, setLookup] = useState('');
     const [supplierModal, setSupplierModal] = useState(false);
     const supplierForm = useForm({ name: '', company_name: '', phone: '', credit_days: 30 });
@@ -235,7 +235,7 @@ export default function GrnCreate({ suppliers, products }) {
 
                 <div className="flex items-center justify-end gap-4">
                     <span className="tabular text-lg font-bold">
-                        {t('Total')}: {money(total, tenant.currency)}
+                        {t('Total')}: {money(total, tenant?.currency)}
                     </span>
                     <Button type="submit" size="lg" disabled={form.processing || data.items.length === 0}>
                         {t('Post GRN')} ({num(data.items.length, 0)})

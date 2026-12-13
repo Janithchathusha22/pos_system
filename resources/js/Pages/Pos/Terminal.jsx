@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DosageLabels, { formatDosageText } from '../../Components/DosageLabels';
 import Receipt from '../../Components/Receipt';
+import WarrantyCertificate from '../../Components/WarrantyCertificate';
 import { Badge, Button, Field, Input, Modal, Select } from '../../Components/ui';
 import AppLayout from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
@@ -16,6 +17,40 @@ const DOSAGE_PRESETS = [
     { label: '1-0-0 Before Meal · 14d', morning: 1, noon: 0, night: 0, meal_timing: 'before_meal', duration_days: 14 },
     { label: '0-0-1 Bedtime · 7d', morning: 0, noon: 0, night: 1, meal_timing: 'bedtime', duration_days: 7 },
 ];
+
+const ALLERGY_CLASS_MAP = {
+    penicillin: ['amoxicillin', 'amoxil', 'augmentin', 'co-amoxiclav', 'ampicillin', 'cloxacillin', 'flucloxacillin', 'penicillin'],
+    nsaid: ['ibuprofen', 'diclofenac', 'naproxen', 'mefenamic', 'celecoxib', 'meloxicam', 'aspirin'],
+    ibuprofen: ['ibuprofen', 'brufen', 'diclofenac', 'naproxen'],
+    aspirin: ['aspirin', 'ecosprin', 'disprin'],
+    sulfa: ['sulfamethoxazole', 'cotrimoxazole', 'bactrim', 'sulfasalazine'],
+};
+
+function detectAllergyConflict(patient, product) {
+    if (!patient?.allergies || !product) return null;
+    const rawAllergies = patient.allergies.toLowerCase();
+    const drugTokens = [product.generic_name, product.brand_name, ...(Object.values(product.name ?? {}))]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+    for (const [allergyKey, relatedDrugs] of Object.entries(ALLERGY_CLASS_MAP)) {
+        if (rawAllergies.includes(allergyKey)) {
+            const hit = relatedDrugs.find((d) => drugTokens.includes(d));
+            if (hit) {
+                return `${patient.name} has a recorded allergy (${patient.allergies}) which conflicts with ${product.brand_name || product.generic_name} (${hit}).`;
+            }
+        }
+    }
+
+    const parts = rawAllergies.split(/[,;/]+/).map((s) => s.trim()).filter((s) => s.length >= 4);
+    const directHit = parts.find((part) => drugTokens.includes(part));
+    if (directHit) {
+        return `${patient.name} has a recorded allergy to "${directHit}".`;
+    }
+
+    return null;
+}
 
 function storage(key, fallback) {
     try {
@@ -66,18 +101,19 @@ function pharmacyUnitLabel(product, unitType) {
 
 /** Mirrors App\Services\Pos\TaxCalculator for instant on-screen totals (server stays authoritative). */
 export function computeTotals(tenant, lines, cartDiscount, applyServiceCharge) {
+    const safeTenant = tenant ?? { service_charge_rate: 0, vat_rate: 0, sscl_rate: 0, prices_include_tax: true };
     const subtotal = round2(lines.reduce((sum, line) => sum + line.line_total, 0));
     const discount = Math.min(Math.max(Number(cartDiscount) || 0, 0), subtotal);
     const net = subtotal - discount;
     const taxableShare = subtotal > 0 ? lines.reduce((sum, l) => sum + (l.is_taxable ? l.line_total : 0), 0) / subtotal : 0;
     const taxableNet = net * taxableShare;
-    const serviceCharge = applyServiceCharge ? round2((net * Number(tenant.service_charge_rate)) / 100) : 0;
-    const vatRate = Number(tenant.vat_rate) / 100;
-    const ssclRate = Number(tenant.sscl_rate) / 100;
+    const serviceCharge = applyServiceCharge ? round2((net * Number(safeTenant.service_charge_rate || 0)) / 100) : 0;
+    const vatRate = Number(safeTenant.vat_rate || 0) / 100;
+    const ssclRate = Number(safeTenant.sscl_rate || 0) / 100;
     let vat;
     let sscl;
     let total;
-    if (tenant.prices_include_tax) {
+    if (safeTenant.prices_include_tax) {
         const base = taxableNet / (1 + vatRate + ssclRate);
         vat = round2(base * vatRate);
         sscl = round2(base * ssclRate);
@@ -90,16 +126,21 @@ export function computeTotals(tenant, lines, cartDiscount, applyServiceCharge) {
     return { subtotal, discount: round2(discount), service_charge: serviceCharge, vat, sscl, total: round2(total) };
 }
 
-export default function Terminal({ shift, table }) {
+export default function Terminal({ shift, table, quote = null, repair = null, serviceProductId = null }) {
     const { t, tr, locale } = useT();
     const { tenant, branch, auth, translations } = usePage().props;
-    const features = tenant.features ?? [];
+    const features = tenant?.features ?? [];
     const has = (feature) => features.includes(feature);
     const isPharmacy = has('pharmacy');
-    const catalogKey = `${tenant.id}:${branch?.id}`;
+    const isComputer = has('computer');
+    const showWarranty = isComputer || has('serials');
+    const isManager = Boolean(auth?.user?.is_manager);
+    const currency = tenant?.currency ?? 'LKR';
+    const catalogKey = `${tenant?.id ?? 0}:${branch?.id ?? 0}`;
 
     const [catalog, setCatalog] = useState({ products: [], categories: [], customers: [], doctors: [] });
     const [catalogState, setCatalogState] = useState('loading');
+    const [viewMode, setViewMode] = useState(() => storage('pos-view-mode', isPharmacy ? 'grid' : 'grid'));
     const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
     const [pending, setPending] = useState(0);
     const [search, setSearch] = useState('');
@@ -108,6 +149,9 @@ export default function Terminal({ shift, table }) {
     const [activeKey, setActiveKey] = useState(null);
     const [customerId, setCustomerId] = useState('');
     const [cartDiscount, setCartDiscount] = useState(0);
+    const [discountPin, setDiscountPin] = useState('');
+    const [pinModalOpen, setPinModalOpen] = useState(false);
+    const [allergyWarning, setAllergyWarning] = useState(null);
     const [orderType, setOrderType] = useState(table ? 'dine_in' : has('kitchen') ? 'takeaway' : 'retail');
     const [serviceChargeOn, setServiceChargeOn] = useState(true);
     const [held, setHeld] = useState(() => storage('held-carts', []));
@@ -118,7 +162,7 @@ export default function Terminal({ shift, table }) {
     const [dosageLineKey, setDosageLineKey] = useState(null);
     const [substituteModal, setSubstituteModal] = useState(null);
     const [receipt, setReceipt] = useState(null);
-    const [printMode, setPrintMode] = useState('receipt'); // 'receipt' | 'labels'
+    const [printMode, setPrintMode] = useState('receipt');
     const [labelLocale, setLabelLocale] = useState(locale);
     const [message, setMessage] = useState(null);
     const searchRef = useRef(null);
@@ -129,7 +173,13 @@ export default function Terminal({ shift, table }) {
         setTimeout(() => setMessage(null), 4000);
     }, []);
 
+    const toggleViewMode = (mode) => {
+        setViewMode(mode);
+        persist('pos-view-mode', mode);
+    };
+
     const refreshCatalog = useCallback(async () => {
+        if (!tenant?.id) return;
         try {
             const data = await loadCatalog(catalogKey);
             setCatalog({ doctors: [], ...data });
@@ -137,7 +187,7 @@ export default function Terminal({ shift, table }) {
         } catch {
             setCatalogState('error');
         }
-    }, [catalogKey]);
+    }, [catalogKey, tenant?.id]);
 
     const runSync = useCallback(async () => {
         try {
@@ -170,6 +220,78 @@ export default function Terminal({ shift, table }) {
     }, [refreshCatalog, runSync, focusSearch]);
 
     const productsById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog.products]);
+
+    /* ---------------- 1-click load of PC Quote / Repair Job into cart ---------------- */
+    const importedRef = useRef(false);
+    useEffect(() => {
+        if (importedRef.current || (!quote && !repair) || catalog.products.length === 0) return;
+        importedRef.current = true;
+        const byId = new Map(catalog.products.map((p) => [p.id, p]));
+        const serviceProduct = serviceProductId ? byId.get(serviceProductId) : null;
+        const serviceLine = (label, price) =>
+            serviceProduct
+                ? {
+                      key: uuid(),
+                      product_id: serviceProduct.id,
+                      variant_id: null,
+                      unit_id: null,
+                      product_batch_id: null,
+                      sold_unit_type: null,
+                      name: { en: label, si: label, ta: label },
+                      unit_name: serviceProduct.base_unit,
+                      list_price: serviceProduct.sell_price,
+                      price: round2(price),
+                      price_overridden: true,
+                      quantity: 1,
+                      discount: 0,
+                      serials: [],
+                      dosage_instruction_json: null,
+                      note: label,
+                      is_taxable: serviceProduct.is_taxable,
+                      send_to_kitchen: false,
+                      kot_sent: 0,
+                  }
+                : null;
+
+        const next = [];
+        if (quote) {
+            const usedSerials = new Set();
+            for (const item of quote.items ?? []) {
+                const product = byId.get(item.product_id);
+                if (!product) continue;
+                const qty = Math.max(1, Number(item.quantity || 1));
+                let serials = [];
+                if (product.type === 'serial') {
+                    serials = (product.serials ?? []).filter((s) => !usedSerials.has(s)).slice(0, qty);
+                    serials.forEach((s) => usedSerials.add(s));
+                }
+                const line = lineFrom(product, { quantity: product.type === 'serial' ? serials.length || qty : qty, serials });
+                if (Number(item.unit_price) !== Number(product.sell_price)) {
+                    line.price = Number(item.unit_price);
+                    line.price_overridden = true;
+                }
+                next.push(line);
+            }
+            if (Number(quote.assembly_fee) > 0) {
+                const fee = serviceLine(`PC Assembly & Testing (${quote.quote_no})`, Number(quote.assembly_fee));
+                if (fee) next.push(fee);
+            }
+            setCartDiscount(Number(quote.discount || 0));
+            if (quote.customer_id) setCustomerId(String(quote.customer_id));
+            notify(t('Quotation :no loaded into cart.', { no: quote.quote_no }), 'ok');
+        }
+        if (repair) {
+            const due = Math.max(0, Number(repair.final_cost || repair.estimated_cost || 0) - Number(repair.advance_paid || 0));
+            const line = serviceLine(`Repair ${repair.job_no} · ${repair.device_brand_model}`, due);
+            if (line) next.push(line);
+            else notify(t('Add a "service" type product to bill repair labour.'));
+            if (repair.customer_id) setCustomerId(String(repair.customer_id));
+            if (line) notify(t('Repair job :no loaded (advance deducted).', { no: repair.job_no }), 'ok');
+        }
+        if (next.length) setCart((current) => [...current, ...next]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [catalog.products, quote, repair, serviceProductId]);
+    const customer = useMemo(() => catalog.customers.find((c) => String(c.id) === String(customerId)), [catalog.customers, customerId]);
 
     const visibleProducts = useMemo(() => {
         const term = search.trim().toLowerCase();
@@ -264,6 +386,14 @@ export default function Terminal({ shift, table }) {
             }
         }
 
+        if (isPharmacy && !options.ignoreAllergy) {
+            const conflict = detectAllergyConflict(customer, product);
+            if (conflict) {
+                setAllergyWarning({ product, options, reason: conflict });
+                return;
+            }
+        }
+
         setCart((current) => {
             const match = current.find(
                 (line) =>
@@ -289,7 +419,7 @@ export default function Terminal({ shift, table }) {
     };
 
     const selectProduct = (product, unit = null) => {
-        if (product.type === 'variant' && product.variants.length > 0) return setPicker({ type: 'variant', product });
+        if (product.type === 'variant' && product.variants?.length > 0) return setPicker({ type: 'variant', product });
         if (product.type === 'serial') return setPicker({ type: 'serial', product });
         if (product.type === 'weighed') return setPicker({ type: 'weight', product });
         addLine(product, { unit });
@@ -321,11 +451,11 @@ export default function Terminal({ shift, table }) {
 
         for (const product of catalog.products) {
             if (product.barcode === value || product.sku?.toLowerCase() === value.toLowerCase()) return selectProduct(product);
-            const variant = product.variants.find((v) => v.barcode === value || v.sku === value);
+            const variant = (product.variants ?? []).find((v) => v.barcode === value || v.sku === value);
             if (variant) return addLine(product, { variant });
-            const unit = product.units.find((u) => u.barcode === value);
+            const unit = (product.units ?? []).find((u) => u.barcode === value);
             if (unit) return addLine(product, { unit });
-            if (product.type === 'serial' && product.serials.includes(value)) {
+            if (product.type === 'serial' && (product.serials ?? []).includes(value)) {
                 const alreadyInCart = cart.some((line) => line.serials?.includes(value));
                 if (alreadyInCart) return notify(t('IMEI already in cart.'));
                 return addLine(product, { serials: [value] });
@@ -348,7 +478,10 @@ export default function Terminal({ shift, table }) {
     });
     const applyServiceCharge = has('service_charge') && serviceChargeOn && ['dine_in', 'retail'].includes(orderType);
     const totals = computeTotals(tenant, lines, cartDiscount, applyServiceCharge);
-    const customer = catalog.customers.find((c) => String(c.id) === String(customerId));
+    const grossBeforeDiscounts = lines.reduce((sum, l) => sum + Number(l.price || 0) * Number(l.quantity || 0), 0);
+    const totalAllDiscounts = round2(Number(cartDiscount || 0) + lines.reduce((sum, l) => sum + Number(l.discount || 0), 0));
+    const needsManagerDiscountPin = !isManager && grossBeforeDiscounts > 0 && totalAllDiscounts > round2(grossBeforeDiscounts * 0.05) + 0.01;
+
     const cartNeedsRx = isPharmacy && cart.some((l) => l.requires_prescription || l.drug_schedule === 'rx' || l.drug_schedule === 'controlled');
     const cartHasControlled = isPharmacy && cart.some((l) => l.drug_schedule === 'controlled');
 
@@ -358,6 +491,7 @@ export default function Terminal({ shift, table }) {
         setCart([]);
         setCustomerId('');
         setCartDiscount(0);
+        setDiscountPin('');
         setActiveKey(null);
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
         focusSearch();
@@ -383,10 +517,36 @@ export default function Terminal({ shift, table }) {
         setPicker(null);
     };
 
-    /* ---------------- initiate pay (with Rx / Controlled Drug gate) ---------------- */
+    /* ---------------- tables & KOT (for Restaurant/Hotel) ---------------- */
+
+    const tableItems = () =>
+        cart.map(({ key, product_id, variant_id, unit_id, name, unit_name, price, list_price, price_overridden, quantity, discount, serials, note, send_to_kitchen, kot_sent }) => ({
+            key, product_id, variant_id, unit_id, name, unit_name, price, list_price, price_overridden, quantity, discount, serials, note, send_to_kitchen, kot_sent,
+        }));
+
+    const saveTable = async () => {
+        await api(`/ops/tables/${table.id}/order`, { method: 'PUT', body: { items: tableItems() } });
+    };
+
+    const sendKot = async () => {
+        try {
+            await saveTable();
+            const { table: updated } = await api(`/ops/tables/${table.id}/kot`, { method: 'POST' });
+            setCart(updated.open_order.items.map((item) => ({ ...item, key: item.key ?? uuid() })));
+            notify(t('KOT sent to kitchen.'), 'ok');
+        } catch (error) {
+            notify(firstError(error));
+        }
+    };
+
+    /* ---------------- initiate pay (with Discount PIN & Rx / Controlled Drug gate) ---------------- */
 
     const initiatePayment = () => {
         if (!cart.length) return;
+        if (needsManagerDiscountPin && !discountPin.trim()) {
+            setPinModalOpen(true);
+            return;
+        }
         if (cartNeedsRx) {
             const hasDoctor = Boolean(rxData.doctor_id || rxData.doctor_name_manual?.trim());
             const hasSlmc = Boolean(rxData.slmc_no?.trim());
@@ -423,6 +583,7 @@ export default function Terminal({ shift, table }) {
             })),
             payments,
             discount: Number(cartDiscount || 0),
+            discount_pin: discountPin || null,
             customer_id: customerId || null,
             prescription: hasRxPayload ? rxData : null,
             order_type: orderType,
@@ -452,7 +613,7 @@ export default function Terminal({ shift, table }) {
                 status: 'completed',
                 created_at: new Date().toISOString(),
                 locale,
-                cashier: auth.user.name,
+                cashier: auth?.user?.name,
                 customer,
                 items: lines.map((line) => ({ ...line, unit_price: line.price })),
                 payments,
@@ -468,6 +629,11 @@ export default function Terminal({ shift, table }) {
             finish(sale);
         } catch (error) {
             if (error?.status === undefined || error?.status >= 500) return queueOffline();
+            if (error?.data?.errors?.discount_pin) {
+                setDiscountPin('');
+                setPaying(false);
+                setPinModalOpen(true);
+            }
             notify(firstError(error));
         }
     };
@@ -480,11 +646,13 @@ export default function Terminal({ shift, table }) {
                 setPicker(null);
                 setPaying(false);
                 setRxModalOpen(false);
+                setPinModalOpen(false);
+                setAllergyWarning(null);
                 setDosageLineKey(null);
                 setSubstituteModal(null);
                 return;
             }
-            if (picker || receipt || rxModalOpen || dosageLineKey || substituteModal) return;
+            if (picker || receipt || rxModalOpen || pinModalOpen || allergyWarning || dosageLineKey || substituteModal) return;
             if (event.key === 'F2') {
                 event.preventDefault();
                 searchRef.current?.focus();
@@ -533,6 +701,24 @@ export default function Terminal({ shift, table }) {
                             aria-label={t('Search')}
                         />
                     </form>
+                    {isPharmacy && (
+                        <div className="inline-flex h-12 items-center rounded-lg border border-line bg-paper p-1" role="group" aria-label="View mode">
+                            <button
+                                type="button"
+                                onClick={() => toggleViewMode('grid')}
+                                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'grid' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                {t('Cards')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => toggleViewMode('table')}
+                                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'table' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                {t('Fast List')}
+                            </button>
+                        </div>
+                    )}
                     <StatusPill online={online} pending={pending} catalogState={catalogState} t={t} onSync={runSync} />
                 </div>
 
@@ -556,111 +742,216 @@ export default function Terminal({ shift, table }) {
                     </div>
                 )}
 
-                <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4">
-                    {catalogState === 'loading' && <p className="col-span-full p-6 text-center text-sm text-ink-soft">{t('Loading catalog…')}</p>}
-                    {catalogState !== 'loading' && visibleProducts.length === 0 && (
-                        <p className="col-span-full p-6 text-center text-sm text-ink-soft">{t('No products match.')}</p>
-                    )}
-                    {visibleProducts.map((product) => {
-                        const outOfStock = product.track_stock && product.stock <= 0;
-                        return (
-                            <div
-                                key={product.id}
-                                role="button"
-                                tabIndex={0}
-                                onClick={() => selectProduct(product)}
-                                onKeyDown={(e) => e.key === 'Enter' && selectProduct(product)}
-                                className={`flex min-h-32 cursor-pointer flex-col justify-between rounded-xl border bg-surface p-3 text-left transition hover:border-brand-500 hover:shadow-sm ${
-                                    outOfStock ? 'border-danger-600/35 bg-danger-50/20' : 'border-line'
-                                }`}
-                            >
-                                <div>
-                                    <div className="flex items-start justify-between gap-1">
-                                        <span className="line-clamp-2 text-sm font-semibold leading-snug" lang={locale}>
-                                            {isPharmacy && product.brand_name ? `${product.brand_name} ${product.strength || ''}` : tr(product.name)}
-                                        </span>
-                                        {isPharmacy && (
-                                            <Badge tone={product.drug_schedule === 'controlled' ? 'danger' : product.drug_schedule === 'rx' ? 'warn' : 'brand'}>
-                                                {(product.drug_schedule || 'otc').toUpperCase()}
-                                            </Badge>
-                                        )}
-                                    </div>
-                                    {isPharmacy && product.generic_name && (
-                                        <div className="mt-0.5 truncate text-[11px] font-medium text-ink-soft">
-                                            {product.generic_name} {product.dosage_form ? `· ${product.dosage_form}` : ''}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="mt-2 space-y-1">
-                                    <div className="flex items-end justify-between gap-1">
-                                        <span className="tabular text-sm font-bold text-brand-700">
-                                            {num(product.sell_price)}
-                                            <span className="text-[11px] font-normal text-ink-soft">/{product.base_unit_name || product.base_unit}</span>
-                                        </span>
-                                        {product.rack_location && (
-                                            <span className="rounded bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-ink-soft">
-                                                {product.rack_location}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {isPharmacy ? (
-                                        <div className="flex items-center justify-between gap-1 text-[11px]">
-                                            {product.has_expired_only ? (
-                                                <span className="font-bold text-danger-600">{t('EXPIRED ONLY')}</span>
-                                            ) : outOfStock ? (
-                                                <span className="font-bold text-danger-600">{t('Out of stock')}</span>
-                                            ) : (
-                                                <span className="truncate text-ink-soft">{product.stock_formatted}</span>
-                                            )}
-                                            {product.next_batch?.expiry_date && !outOfStock && (
-                                                <span className="shrink-0 text-[10px] text-ink-soft">{product.next_batch.expiry_date}</span>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        product.track_stock && (
-                                            <div className={`tabular text-[11px] ${outOfStock ? 'font-semibold text-danger-600' : 'text-ink-soft'}`}>
-                                                {t('Stock')}: {num(product.stock, 2)}
-                                            </div>
-                                        )
-                                    )}
-
-                                    {isPharmacy && product.generic_name && (
-                                        <button
-                                            type="button"
-                                            onClick={(e) => openSubstitutes(product, e)}
-                                            className={`mt-1 w-full rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
-                                                outOfStock
-                                                    ? 'border-saffron-500 bg-saffron-100 text-saffron-700 hover:bg-saffron-500 hover:text-ink'
-                                                    : 'border-line bg-paper/70 text-ink-soft hover:border-brand-500 hover:text-brand-700'
-                                            }`}
+                {isPharmacy && viewMode === 'table' ? (
+                    <div className="flex-1 overflow-y-auto bg-surface">
+                        <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-left text-xs uppercase text-ink-soft">
+                                <tr>
+                                    <th className="px-3 py-2">{t('Brand / Generic')}</th>
+                                    <th className="px-2 py-2">{t('Rack')}</th>
+                                    <th className="px-2 py-2">{t('FEFO Exp')}</th>
+                                    <th className="px-2 py-2">{t('Stock')}</th>
+                                    <th className="px-2 py-2 text-right">{t('MRP')}</th>
+                                    <th className="px-3 py-2 text-right" />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                                {visibleProducts.map((product) => {
+                                    const outOfStock = product.track_stock && product.stock <= 0;
+                                    return (
+                                        <tr
+                                            key={product.id}
+                                            onClick={() => selectProduct(product)}
+                                            className={`cursor-pointer hover:bg-brand-50/50 ${outOfStock ? 'bg-danger-50/20' : ''}`}
                                         >
-                                            ⇄ {t('Substitutes')}
-                                        </button>
+                                            <td className="px-3 py-2">
+                                                <div className="flex items-center gap-1.5 font-semibold">
+                                                    <span>{product.brand_name ? `${product.brand_name} ${product.strength || ''}` : tr(product.name)}</span>
+                                                    <Badge tone={product.drug_schedule === 'controlled' ? 'danger' : product.drug_schedule === 'rx' ? 'warn' : 'brand'}>
+                                                        {(product.drug_schedule || 'otc').toUpperCase()}
+                                                    </Badge>
+                                                </div>
+                                                <div className="text-xs text-ink-soft">{product.generic_name} {product.dosage_form ? `· ${product.dosage_form}` : ''}</div>
+                                            </td>
+                                            <td className="px-2 py-2 text-xs font-semibold text-ink-soft">{product.rack_location || '—'}</td>
+                                            <td className="px-2 py-2 text-xs text-ink-soft">{product.next_batch?.expiry_date || '—'}</td>
+                                            <td className="px-2 py-2 text-xs">
+                                                {product.has_expired_only ? (
+                                                    <span className="font-bold text-danger-600">{t('EXPIRED ONLY')}</span>
+                                                ) : outOfStock ? (
+                                                    <span className="font-bold text-danger-600">{t('Out of stock')}</span>
+                                                ) : (
+                                                    <span className="font-medium">{product.stock_formatted}</span>
+                                                )}
+                                            </td>
+                                            <td className="tabular px-2 py-2 text-right font-bold text-brand-700">
+                                                {num(product.sell_price)}/{product.base_unit_name || product.base_unit}
+                                            </td>
+                                            <td className="px-3 py-2 text-right">
+                                                {product.generic_name && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => openSubstitutes(product, e)}
+                                                        className="rounded border border-line bg-paper px-2 py-1 text-xs font-semibold text-ink-soft hover:border-brand-500 hover:text-brand-700"
+                                                    >
+                                                        ⇄ {t('Sub')}
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4">
+                        {catalogState === 'loading' && <p className="col-span-full p-6 text-center text-sm text-ink-soft">{t('Loading catalog…')}</p>}
+                        {catalogState !== 'loading' && visibleProducts.length === 0 && (
+                            <p className="col-span-full p-6 text-center text-sm text-ink-soft">{t('No products match.')}</p>
+                        )}
+                        {visibleProducts.map((product) => {
+                            const outOfStock = product.track_stock && product.stock <= 0;
+                            return (
+                                <div
+                                    key={product.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => selectProduct(product)}
+                                    onKeyDown={(e) => e.key === 'Enter' && selectProduct(product)}
+                                    className={`group relative flex min-h-32 cursor-pointer flex-col justify-between rounded-2xl border bg-surface p-3 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-[0_12px_24px_-12px_rgba(15,106,92,0.35)] ${
+                                        outOfStock ? 'border-danger-600/35 bg-danger-50/20' : 'border-line'
+                                    }`}
+                                >
+                                    {!isPharmacy && !outOfStock && (
+                                        <span className="absolute top-2.5 right-2.5 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white opacity-0 shadow transition group-hover:opacity-100">
+                                            + {t('Add')}
+                                        </span>
                                     )}
+                                    <div>
+                                        <div className="flex items-start justify-between gap-1">
+                                            <span className="line-clamp-2 text-sm font-semibold leading-snug" lang={locale}>
+                                                {isPharmacy && product.brand_name ? `${product.brand_name} ${product.strength || ''}` : tr(product.name)}
+                                            </span>
+                                            {isPharmacy && (
+                                                <Badge tone={product.drug_schedule === 'controlled' ? 'danger' : product.drug_schedule === 'rx' ? 'warn' : 'brand'}>
+                                                    {(product.drug_schedule || 'otc').toUpperCase()}
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        {isPharmacy && product.generic_name && (
+                                            <div className="mt-0.5 truncate text-[11px] font-medium text-ink-soft">
+                                                {product.generic_name} {product.dosage_form ? `· ${product.dosage_form}` : ''}
+                                            </div>
+                                        )}
+                                        {showWarranty && (Number(product.warranty_months) > 0 || product.meta?.pc_slot) && (
+                                            <div className="mt-1.5 flex flex-wrap gap-1">
+                                                {Number(product.warranty_months) > 0 && (
+                                                    <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 ring-1 ring-sky-500/20">
+                                                        🛡 {product.warranty_months}M
+                                                    </span>
+                                                )}
+                                                {product.meta?.pc_slot && (
+                                                    <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-violet-700 ring-1 ring-violet-500/20">
+                                                        {product.meta.pc_slot}
+                                                    </span>
+                                                )}
+                                                {product.type === 'serial' && (
+                                                    <span className="rounded-full bg-paper px-1.5 py-0.5 text-[9.5px] font-bold text-ink-soft ring-1 ring-line">S/N</span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="mt-2 space-y-1">
+                                        <div className="flex items-end justify-between gap-1">
+                                            <span className="tabular text-sm font-bold text-brand-700">
+                                                {num(product.sell_price)}
+                                                <span className="text-[11px] font-normal text-ink-soft">/{product.base_unit_name || product.base_unit}</span>
+                                            </span>
+                                            {product.rack_location && (
+                                                <span className="rounded bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-ink-soft">
+                                                    {product.rack_location}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {isPharmacy ? (
+                                            <div className="flex items-center justify-between gap-1 text-[11px]">
+                                                {product.has_expired_only ? (
+                                                    <span className="font-bold text-danger-600">{t('EXPIRED ONLY')}</span>
+                                                ) : outOfStock ? (
+                                                    <span className="font-bold text-danger-600">{t('Out of stock')}</span>
+                                                ) : (
+                                                    <span className="truncate text-ink-soft">{product.stock_formatted}</span>
+                                                )}
+                                                {product.next_batch?.expiry_date && !outOfStock && (
+                                                    <span className="shrink-0 text-[10px] text-ink-soft">{product.next_batch.expiry_date}</span>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            product.track_stock && (
+                                                <div className={`tabular text-[11px] ${outOfStock ? 'font-semibold text-danger-600' : 'text-ink-soft'}`}>
+                                                    {t('Stock')}: {num(product.stock, 2)}
+                                                </div>
+                                            )
+                                        )}
+
+                                        {isPharmacy && product.generic_name && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => openSubstitutes(product, e)}
+                                                className={`mt-1 w-full rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                                                    outOfStock
+                                                        ? 'border-saffron-500 bg-saffron-100 text-saffron-700 hover:bg-saffron-500 hover:text-ink'
+                                                        : 'border-line bg-paper/70 text-ink-soft hover:border-brand-500 hover:text-brand-700'
+                                                }`}
+                                            >
+                                                ⇄ {t('Substitutes')}
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                            );
+                        })}
+                    </div>
+                )}
             </section>
 
             {/* ---------------- right: cart ---------------- */}
             <section className="flex max-h-[60vh] w-full flex-col bg-surface lg:max-h-none lg:w-[460px]">
                 <div className="flex items-center gap-2 border-b border-line p-3">
-                    <div className="flex-1 font-semibold">
-                        {isPharmacy ? t('Dispensing Cart') : t('Current sale')}
-                        {cartNeedsRx && (
-                            <button
-                                type="button"
-                                onClick={() => setRxModalOpen(true)}
-                                className="ml-2 rounded-md bg-saffron-100 px-2 py-0.5 text-xs font-bold text-saffron-700 hover:bg-saffron-500/30"
-                            >
-                                {rxData.slmc_no || rxData.doctor_name_manual ? `Rx ✓ (${rxData.slmc_no || 'Doc'})` : '+ Rx Details'}
-                            </button>
-                        )}
-                    </div>
+                    {table ? (
+                        <div className="flex-1 font-semibold">
+                            {t('Table')} {table.name} <span className="text-sm font-normal text-ink-soft">· {table.zone}</span>
+                        </div>
+                    ) : has('kitchen') || has('tables') ? (
+                        <div className="flex flex-1 gap-1">
+                            {['takeaway', 'delivery', 'retail'].map((type) => (
+                                <button
+                                    key={type}
+                                    type="button"
+                                    onClick={() => setOrderType(type)}
+                                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${orderType === type ? 'bg-ink text-white' : 'bg-paper text-ink-soft'}`}
+                                >
+                                    {t(type === 'retail' ? 'Counter' : type === 'takeaway' ? 'Takeaway' : 'Delivery')}
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex-1 font-semibold">
+                            {isPharmacy ? t('Dispensing Cart') : t('Current sale')}
+                            {cartNeedsRx && (
+                                <button
+                                    type="button"
+                                    onClick={() => setRxModalOpen(true)}
+                                    className="ml-2 rounded-md bg-saffron-100 px-2 py-0.5 text-xs font-bold text-saffron-700 hover:bg-saffron-500/30"
+                                >
+                                    {rxData.slmc_no || rxData.doctor_name_manual ? `Rx ✓ (${rxData.slmc_no || 'Doc'})` : '+ Rx Details'}
+                                </button>
+                            )}
+                        </div>
+                    )}
                     <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 w-44 text-xs" aria-label={t('Patient')}>
                         <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
                         {catalog.customers.map((c) => (
@@ -680,12 +971,17 @@ export default function Terminal({ shift, table }) {
                 )}
 
                 <ul className="flex-1 divide-y divide-line overflow-y-auto">
-                    {cart.length === 0 && <li className="p-8 text-center text-sm text-ink-soft">{t('Scan or tap a medicine to start billing.')}</li>}
+                    {cart.length === 0 && (
+                        <li className="p-8 text-center text-sm text-ink-soft">
+                            {isPharmacy ? t('Scan or tap a medicine to start billing.') : t('Scan or tap a product to start.')}
+                        </li>
+                    )}
                     {lines.map((line) => {
                         const product = productsById.get(line.product_id);
                         const active = line.key === activeKey;
                         const batches = product?.product_batches ?? [];
                         const dosageSummary = formatDosageText(line.dosage_instruction_json, locale);
+                        const nonPharmaUnits = product ? [{ id: null, name: product.base_unit, sell_price: product.sell_price, factor: 1 }, ...(product.units ?? [])] : [];
 
                         return (
                             <li key={line.key} className={`p-3 ${active ? 'bg-brand-50/50' : ''}`}>
@@ -699,8 +995,9 @@ export default function Terminal({ shift, table }) {
                                             {line.drug_schedule === 'rx' && <Badge tone="warn">Rx</Badge>}
                                         </div>
                                         <div className="tabular text-xs text-ink-soft">
-                                            {num(line.quantity, 2)} {line.unit_name} × {num(line.price)}
+                                            {num(line.quantity, 3)} {line.unit_name} × {num(line.price)}
                                             {Number(line.discount) > 0 && ` − ${num(line.discount)}`}
+                                            {line.serials?.length > 0 && ` · ${line.serials.join(', ')}`}
                                         </div>
                                         {dosageSummary && (
                                             <div className="mt-1 rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700" lang={locale}>
@@ -804,11 +1101,46 @@ export default function Terminal({ shift, table }) {
                                 {active && (!isPharmacy || product?.type !== 'batch') && (
                                     <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                                         <Field label={t('Quantity')}>
-                                            <Input type="number" min="1" value={line.quantity} onChange={(e) => updateLine(line.key, { quantity: Number(e.target.value) || 1 })} className="h-8" />
+                                            <Input
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                disabled={product?.type === 'serial'}
+                                                value={line.quantity}
+                                                onChange={(e) => updateLine(line.key, { quantity: e.target.value === '' ? '' : Number(e.target.value) })}
+                                                className="h-8"
+                                            />
                                         </Field>
-                                        <Field label={t('Line discount')}>
-                                            <Input type="number" min="0" value={line.discount || ''} onChange={(e) => updateLine(line.key, { discount: e.target.value })} className="h-8" />
-                                        </Field>
+                                        {has('multi_unit') && nonPharmaUnits.length > 1 ? (
+                                            <Field label={t('Unit')}>
+                                                <Select
+                                                    className="h-8 text-xs"
+                                                    value={line.unit_id ?? ''}
+                                                    onChange={(e) => {
+                                                        const u = nonPharmaUnits.find((x) => String(x.id ?? '') === e.target.value);
+                                                        if (u) {
+                                                            updateLine(line.key, {
+                                                                unit_id: u.id,
+                                                                unit_name: u.name,
+                                                                price: u.sell_price,
+                                                                list_price: u.sell_price,
+                                                                price_overridden: false,
+                                                            });
+                                                        }
+                                                    }}
+                                                >
+                                                    {nonPharmaUnits.map((u) => (
+                                                        <option key={u.id ?? 'base'} value={u.id ?? ''}>
+                                                            {u.name} {u.factor !== 1 ? `(${u.factor})` : ''}
+                                                        </option>
+                                                    ))}
+                                                </Select>
+                                            </Field>
+                                        ) : (
+                                            <Field label={t('Line discount')}>
+                                                <Input type="number" min="0" value={line.discount || ''} onChange={(e) => updateLine(line.key, { discount: e.target.value })} className="h-8" />
+                                            </Field>
+                                        )}
                                     </div>
                                 )}
                             </li>
@@ -820,25 +1152,44 @@ export default function Terminal({ shift, table }) {
                     <dl className="tabular space-y-1 text-sm">
                         <TotalRow label={t('Subtotal')} value={totals.subtotal} />
                         <div className="flex items-center justify-between">
-                            <dt className="text-ink-soft">{t('Discount')}</dt>
+                            <dt className="flex items-center gap-1.5 text-ink-soft">
+                                <span>{t('Discount')}</span>
+                                {needsManagerDiscountPin && (
+                                    <Badge tone={discountPin ? 'brand' : 'warn'}>{discountPin ? 'PIN ✓' : '>5% PIN'}</Badge>
+                                )}
+                            </dt>
                             <dd>
                                 <input
                                     type="number"
                                     min="0"
                                     value={cartDiscount || ''}
-                                    onChange={(e) => setCartDiscount(e.target.value)}
+                                    onChange={(e) => {
+                                        setCartDiscount(e.target.value);
+                                        setDiscountPin('');
+                                    }}
                                     className="h-7 w-24 rounded-md border border-line px-2 text-right text-sm"
                                     placeholder="0"
                                     aria-label={t('Discount')}
                                 />
                             </dd>
                         </div>
-                        {totals.vat > 0 && <TotalRow label={`${t('VAT')} ${tenant.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.vat} muted />}
-                        {totals.sscl > 0 && <TotalRow label={`SSCL ${tenant.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.sscl} muted />}
+                        {has('service_charge') && (
+                            <div className="flex items-center justify-between">
+                                <dt>
+                                    <label className="flex items-center gap-2 text-ink-soft">
+                                        <input type="checkbox" checked={serviceChargeOn} onChange={(e) => setServiceChargeOn(e.target.checked)} className="accent-brand-600" />
+                                        {t('Service Charge')} {num(tenant?.service_charge_rate)}%
+                                    </label>
+                                </dt>
+                                <dd>{num(totals.service_charge)}</dd>
+                            </div>
+                        )}
+                        {totals.vat > 0 && <TotalRow label={`${t('VAT')} ${tenant?.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.vat} muted />}
+                        {totals.sscl > 0 && <TotalRow label={`SSCL ${tenant?.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.sscl} muted />}
                     </dl>
                     <div className="mt-2 flex items-baseline justify-between border-t border-line pt-2">
                         <span className="font-semibold">{t('Total')}</span>
-                        <span className="tabular text-2xl font-bold">{money(totals.total, tenant.currency)}</span>
+                        <span className="tabular text-2xl font-bold">{money(totals.total, currency)}</span>
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-2">
@@ -848,13 +1199,36 @@ export default function Terminal({ shift, table }) {
                         <Button variant="secondary" size="sm" onClick={() => setPicker({ type: 'held' })}>
                             {t('Recall')} {held.length > 0 && <Badge tone="warn">{held.length}</Badge>}
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={resetSale} disabled={!cart.length}>
-                            {t('Clear')}
-                        </Button>
+                        {table ? (
+                            <Button variant="secondary" size="sm" onClick={sendKot} disabled={!cart.length}>
+                                KOT
+                            </Button>
+                        ) : (
+                            <Button variant="ghost" size="sm" onClick={resetSale} disabled={!cart.length}>
+                                {t('Clear')}
+                            </Button>
+                        )}
                     </div>
+                    {table && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="mt-2 w-full"
+                            onClick={async () => {
+                                try {
+                                    await saveTable();
+                                    router.visit('/ops/tables');
+                                } catch (error) {
+                                    notify(firstError(error));
+                                }
+                            }}
+                        >
+                            {t('Save to table')}
+                        </Button>
+                    )}
 
                     <Button variant="accent" size="lg" className="mt-2 w-full text-lg" disabled={!cart.length} onClick={initiatePayment} title="F8">
-                        {t('Pay')} (F8) · {money(totals.total, tenant.currency)}
+                        {t('Pay')} (F8) · {money(totals.total, currency)}
                     </Button>
                 </div>
             </section>
@@ -870,6 +1244,24 @@ export default function Terminal({ shift, table }) {
                 </div>
             )}
 
+            {/* Multi-Industry Pickers Restored */}
+            {picker?.type === 'variant' && (
+                <VariantPicker product={picker.product} t={t} tr={tr} onPick={(variant) => (addLine(picker.product, { variant }), setPicker(null))} onClose={() => setPicker(null)} />
+            )}
+            {picker?.type === 'serial' && (
+                <SerialPicker
+                    product={picker.product}
+                    taken={cart.flatMap((line) => line.serials ?? [])}
+                    t={t}
+                    tr={tr}
+                    onPick={(serial) => (addLine(picker.product, { serials: [serial] }), setPicker(null))}
+                    onClose={() => setPicker(null)}
+                />
+            )}
+            {picker?.type === 'weight' && (
+                <WeightPicker product={picker.product} t={t} tr={tr} onPick={(quantity) => (addLine(picker.product, { quantity }), setPicker(null))} onClose={() => setPicker(null)} />
+            )}
+
             {/* Held Bills Modal */}
             {picker?.type === 'held' && (
                 <Modal open title={t('Held Bills')} onClose={() => setPicker(null)}>
@@ -881,11 +1273,85 @@ export default function Terminal({ shift, table }) {
                                     {new Date(entry.at).toLocaleTimeString()} · {entry.cart.length} {t('items')}
                                 </span>
                                 <Button size="sm" onClick={() => recallCart(entry)}>
-                                    {money(entry.total, tenant.currency)}
+                                    {money(entry.total, currency)}
                                 </Button>
                             </li>
                         ))}
                     </ul>
+                </Modal>
+            )}
+
+            {/* Active Drug-Allergy Clinical Contraindication Blocker Modal */}
+            {allergyWarning && (
+                <Modal open title={`⚠ ${t('CLINICAL ALLERGY CONTRAINDICATION')}`} onClose={() => setAllergyWarning(null)}>
+                    <div className="space-y-4">
+                        <div className="rounded-xl border border-danger-600/30 bg-danger-50 p-3.5 text-sm font-medium text-danger-600">
+                            {allergyWarning.reason}
+                        </div>
+                        <p className="text-xs text-ink-soft">
+                            {t('Dispensing this medicine may trigger a severe allergic reaction. Verify with the prescribing doctor or choose a safe alternative.')}
+                        </p>
+                        <div className="flex flex-wrap justify-end gap-2">
+                            <Button variant="secondary" onClick={() => setAllergyWarning(null)}>
+                                {t('Cancel (Do Not Add)')}
+                            </Button>
+                            {allergyWarning.product.generic_name && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => {
+                                        const prod = allergyWarning.product;
+                                        setAllergyWarning(null);
+                                        openSubstitutes(prod);
+                                    }}
+                                >
+                                    {t('Check Substitutes')}
+                                </Button>
+                            )}
+                            <Button
+                                variant="danger"
+                                onClick={() => {
+                                    const { product, options } = allergyWarning;
+                                    setAllergyWarning(null);
+                                    addLine(product, { ...options, ignoreAllergy: true });
+                                }}
+                            >
+                                {t('Pharmacist Override')}
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
+
+            {/* Cashier >5% Discount Manager PIN Approval Modal */}
+            {pinModalOpen && (
+                <Modal open title={t('Manager PIN Required (>5% Discount)')} onClose={() => setPinModalOpen(false)}>
+                    <form
+                        className="space-y-3"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!discountPin.trim()) return;
+                            setPinModalOpen(false);
+                            initiatePayment();
+                        }}
+                    >
+                        <p className="text-sm text-ink-soft">
+                            {t('Discounts above 5% require Manager or Owner PIN approval (default demo PIN: 1234).')}
+                        </p>
+                        <Field label={t('Manager PIN')}>
+                            <Input
+                                type="password"
+                                inputMode="numeric"
+                                autoFocus
+                                value={discountPin}
+                                onChange={(e) => setDiscountPin(e.target.value)}
+                                placeholder="••••"
+                            />
+                        </Field>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <Button variant="secondary" onClick={() => setPinModalOpen(false)}>{t('Cancel')}</Button>
+                            <Button type="submit" disabled={!discountPin.trim()}>{t('Approve & Continue')}</Button>
+                        </div>
+                    </form>
                 </Modal>
             )}
 
@@ -909,7 +1375,7 @@ export default function Terminal({ shift, table }) {
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-3">
-                                        <span className="tabular text-sm font-bold text-brand-700">{money(sub.mrp_per_unit, tenant.currency)}</span>
+                                        <span className="tabular text-sm font-bold text-brand-700">{money(sub.mrp_per_unit, currency)}</span>
                                         <Button
                                             size="sm"
                                             onClick={() => {
@@ -965,7 +1431,7 @@ export default function Terminal({ shift, table }) {
                 <PaymentModal
                     total={totals.total}
                     customer={customer}
-                    currency={tenant.currency}
+                    currency={currency}
                     t={t}
                     creditEnabled={has('credit_ledger')}
                     onPay={checkout}
@@ -979,7 +1445,7 @@ export default function Terminal({ shift, table }) {
                     {Number(receipt.change) > 0 && (
                         <div className="mb-4 rounded-xl bg-brand-50 p-3 text-center">
                             <div className="text-xs text-brand-700">{t('Change')}</div>
-                            <div className="tabular text-3xl font-bold text-brand-700">{money(receipt.change, tenant.currency)}</div>
+                            <div className="tabular text-3xl font-bold text-brand-700">{money(receipt.change, currency)}</div>
                         </div>
                     )}
 
@@ -1023,8 +1489,31 @@ export default function Terminal({ shift, table }) {
                         </div>
                     )}
 
+                    {showWarranty && !isPharmacy && (
+                        <div className="mb-3 inline-flex rounded-xl border border-line bg-paper p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setPrintMode('receipt')}
+                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'receipt' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                {t('Thermal Receipt')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPrintMode('warranty')}
+                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'warranty' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                🛡 {t('Warranty Certificate')}
+                            </button>
+                        </div>
+                    )}
+
                     <div className="max-h-[48vh] overflow-y-auto rounded-lg border border-line bg-paper p-4">
-                        {printMode === 'labels' ? (
+                        {printMode === 'warranty' ? (
+                            <div className="print-area">
+                                <WarrantyCertificate sale={receipt} />
+                            </div>
+                        ) : printMode === 'labels' ? (
                             <div className="print-area">
                                 <DosageLabels sale={receipt} locale={labelLocale} />
                             </div>
@@ -1044,6 +1533,11 @@ export default function Terminal({ shift, table }) {
                                 {t('Print Dosage Labels')}
                             </Button>
                         )}
+                        {showWarranty && !isPharmacy && (
+                            <Button variant="dark" className="flex-1" onClick={() => triggerPrint('warranty')}>
+                                🛡 {t('Print Warranty Certificate')}
+                            </Button>
+                        )}
                         <Button className="flex-1" autoFocus onClick={() => (setReceipt(null), focusSearch())}>
                             {t('New sale')}
                         </Button>
@@ -1055,6 +1549,93 @@ export default function Terminal({ shift, table }) {
 }
 
 Terminal.layout = (page) => <AppLayout fullBleed>{page}</AppLayout>;
+
+function VariantPicker({ product, t, tr, onPick, onClose }) {
+    return (
+        <Modal open wide title={tr(product.name)} onClose={onClose}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(product.variants ?? []).map((variant) => (
+                    <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => onPick(variant)}
+                        disabled={variant.stock <= 0}
+                        className="rounded-xl border border-line p-3 text-left hover:border-brand-500 disabled:opacity-40"
+                    >
+                        <div className="font-semibold">{variant.label}</div>
+                        <div className="tabular text-sm text-brand-700">{num(variant.sell_price)}</div>
+                        <div className="text-xs text-ink-soft">
+                            {t('Stock')}: {num(variant.stock)}
+                        </div>
+                    </button>
+                ))}
+            </div>
+        </Modal>
+    );
+}
+
+function SerialPicker({ product, taken, t, tr, onPick, onClose }) {
+    const [value, setValue] = useState('');
+    const available = (product.serials ?? []).filter((serial) => !taken.includes(serial));
+    const filtered = available.filter((serial) => serial.includes(value.trim()));
+    return (
+        <Modal open title={`${tr(product.name)} · IMEI`} onClose={onClose}>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (available.includes(value.trim())) onPick(value.trim());
+                }}
+            >
+                <Input autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('Scan or type IMEI / serial')} />
+            </form>
+            <ul className="mt-3 max-h-64 divide-y divide-line overflow-y-auto">
+                {filtered.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">{t('No IMEI in stock.')}</li>}
+                {filtered.map((serial) => (
+                    <li key={serial}>
+                        <button type="button" className="tabular w-full px-2 py-2 text-left text-sm hover:bg-paper" onClick={() => onPick(serial)}>
+                            {serial}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            {product.warranty_months > 0 && (
+                <p className="mt-3 text-xs text-ink-soft">
+                    {t('Warranty')}: {product.warranty_months} {t('months')}
+                </p>
+            )}
+        </Modal>
+    );
+}
+
+function WeightPicker({ product, t, tr, onPick, onClose }) {
+    const [value, setValue] = useState('');
+    const presets = [0.1, 0.25, 0.5, 1, 2, 5];
+    return (
+        <Modal open title={`${tr(product.name)} · ${product.base_unit}`} onClose={onClose}>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (Number(value) > 0) onPick(Number(value));
+                }}
+            >
+                <Input autoFocus type="number" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} className="h-14 text-2xl" placeholder="0.000" />
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                    {presets.map((preset) => (
+                        <Button key={preset} variant="secondary" onClick={() => onPick(preset)}>
+                            {preset} {product.base_unit}
+                        </Button>
+                    ))}
+                </div>
+                <p className="tabular mt-3 text-sm text-ink-soft">
+                    {num(product.sell_price)} / {product.base_unit} → {num(Number(value || 0) * product.sell_price)}
+                </p>
+                <Button type="submit" className="mt-3 w-full" disabled={!(Number(value) > 0)}>
+                    {t('Add')}
+                </Button>
+            </form>
+        </Modal>
+    );
+}
 
 function DosageModal({ line, locale, t, onSave, onClose }) {
     const init = line?.dosage_instruction_json ?? { morning: 1, noon: 0, night: 1, meal_timing: 'after_meal', duration_days: 5, note: '' };

@@ -35,38 +35,51 @@ export default function ControlledDrugs({ filters, logs }) {
 
             <Card padded={false}>
                 <Table
-                    head={[t('Date / Time'), t('Medicine'), t('Batch'), t('Qty'), t('Patient'), t('Doctor & SLMC'), t('Dispenser'), t('Invoice')]}
+                    head={[t('Date / Time'), t('Medicine'), t('Batch'), t('Qty'), t('Patient'), t('Doctor & SLMC'), t('Dispenser'), t('Invoice / Status')]}
                     empty={logs.data.length === 0 && <Empty>{t('No controlled drugs dispensed in this period.')}</Empty>}
                 >
-                    {logs.data.map((log) => (
-                        <tr key={log.id} className="hover:bg-paper/60">
-                            <td className="px-4 py-2.5 text-xs text-ink-soft">{new Date(log.dispensed_at).toLocaleString()}</td>
-                            <td className="px-4 py-2.5">
-                                <div className="font-semibold">{log.product?.brand_name || '—'}</div>
-                                <div className="text-xs text-ink-soft">{log.product?.generic_name} {log.product?.strength}</div>
-                            </td>
-                            <td className="px-4 py-2.5 font-mono text-xs">{log.batch_no || '—'}</td>
-                            <td className="tabular px-4 py-2.5 font-semibold">
-                                {log.unit_label || num(log.qty_in_base_units, 0)}
-                            </td>
-                            <td className="px-4 py-2.5 text-xs">
-                                <div className="font-medium">{log.patient_name || '—'}</div>
-                                <div className="text-ink-soft">{log.patient_phone || ''} {log.patient_nic ? `· ${log.patient_nic}` : ''}</div>
-                            </td>
-                            <td className="px-4 py-2.5 text-xs">
-                                <div className="font-medium">{log.doctor_name || '—'}</div>
-                                <Badge tone="danger">{log.slmc_no || 'Missing SLMC'}</Badge>
-                            </td>
-                            <td className="px-4 py-2.5 text-xs text-ink-soft">{log.dispenser?.name || '—'}</td>
-                            <td className="px-4 py-2.5 text-xs">
-                                {log.sale && (
-                                    <Link href={`/pos/sales/${log.sale.id}`} className="font-semibold text-brand-600 hover:underline">
-                                        {log.sale.invoice_no}
-                                    </Link>
-                                )}
-                            </td>
-                        </tr>
-                    ))}
+                    {logs.data.map((log) => {
+                        const voided = log.sale?.status === 'voided';
+                        return (
+                            <tr key={log.id} className={`hover:bg-paper/60 ${voided ? 'bg-danger-50/40 opacity-75' : ''}`}>
+                                <td className="px-4 py-2.5 text-xs text-ink-soft">{new Date(log.dispensed_at).toLocaleString()}</td>
+                                <td className="px-4 py-2.5">
+                                    <div className="font-semibold">{log.product?.brand_name || '—'}</div>
+                                    <div className="text-xs text-ink-soft">{log.product?.generic_name} {log.product?.strength}</div>
+                                </td>
+                                <td className="px-4 py-2.5 font-mono text-xs">{log.batch_no || '—'}</td>
+                                <td className={`tabular px-4 py-2.5 font-semibold ${voided ? 'line-through text-danger-600' : ''}`}>
+                                    {log.unit_label || num(log.qty_in_base_units, 0)}
+                                </td>
+                                <td className="px-4 py-2.5 text-xs">
+                                    <div className="font-medium">{log.patient_name || '—'}</div>
+                                    <div className="text-ink-soft">{log.patient_phone || ''} {log.patient_nic ? `· ${log.patient_nic}` : ''}</div>
+                                </td>
+                                <td className="px-4 py-2.5 text-xs">
+                                    <div className="font-medium">{log.doctor_name || '—'}</div>
+                                    <Badge tone="danger">{log.slmc_no || 'Missing SLMC'}</Badge>
+                                </td>
+                                <td className="px-4 py-2.5 text-xs text-ink-soft">{log.dispenser?.name || '—'}</td>
+                                <td className="px-4 py-2.5 text-xs">
+                                    <div className="flex items-center gap-1.5">
+                                        {log.sale && (
+                                            <Link href={`/pos/sales/${log.sale.id}`} className="font-semibold text-brand-600 hover:underline">
+                                                {log.sale.invoice_no}
+                                            </Link>
+                                        )}
+                                        {voided && (
+                                            <Badge tone="danger" title={log.sale?.void_reason || ''}>
+                                                {t('VOIDED')}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    {voided && log.sale?.void_reason && (
+                                        <div className="mt-0.5 text-[11px] text-danger-600">{log.sale.void_reason}</div>
+                                    )}
+                                </td>
+                            </tr>
+                        );
+                    })}
                 </Table>
             </Card>
             <Pagination links={logs.links} />

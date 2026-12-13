@@ -64,7 +64,7 @@ class ReportController extends Controller
         $to = $request->string('to')->toString() ?: today()->toDateString();
 
         $logs = ControlledDrugLog::query()
-            ->with(['product:id,name,brand_name,generic_name,strength', 'sale:id,invoice_no', 'dispenser:id,name'])
+            ->with(['product:id,name,brand_name,generic_name,strength', 'sale:id,invoice_no,status,void_reason,voided_at', 'dispenser:id,name'])
             ->where('branch_id', $branchId)
             ->whereDate('dispensed_at', '>=', $from)
             ->whereDate('dispensed_at', '<=', $to)

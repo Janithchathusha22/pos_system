@@ -49,6 +49,11 @@ class ProductRequest extends FormRequest
             'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'warranty_months' => ['nullable', 'integer', 'min:0', 'max:120'],
             'opening_stock' => ['nullable', 'numeric', 'min:0'],
+            'meta' => ['nullable', 'array'],
+            'meta.pc_slot' => ['nullable', 'string', 'max:32'],
+            'meta.socket' => ['nullable', 'string', 'max:32'],
+            'meta.ram_type' => ['nullable', 'string', 'max:16'],
+            'meta.wattage' => ['nullable', 'integer', 'min:0', 'max:3000'],
 
             'units' => ['array'],
             'units.*.name' => ['required', 'string', 'max:16'],
@@ -97,6 +102,34 @@ class ProductRequest extends FormRequest
             'is_taxable' => $this->boolean('is_taxable', true),
             'send_to_kitchen' => $this->boolean('send_to_kitchen'),
             'is_active' => $this->boolean('is_active', true),
+            ...$this->pcMeta(),
         ];
+    }
+
+    /**
+     * PC component specs (Computer Shop) — only persisted when at least one spec is filled,
+     * merged over any existing meta so other industries' meta is never wiped.
+     *
+     * @return array<string, mixed>
+     */
+    private function pcMeta(): array
+    {
+        $specs = array_filter(
+            (array) $this->input('meta', []),
+            fn ($value) => $value !== null && $value !== '',
+        );
+
+        if ($specs === []) {
+            return [];
+        }
+
+        if (isset($specs['wattage'])) {
+            $specs['wattage'] = (int) $specs['wattage'];
+        }
+
+        $routeProduct = $this->route('product');
+        $existing = $routeProduct instanceof \App\Models\Product ? ($routeProduct->meta ?? []) : [];
+
+        return ['meta' => array_merge(is_array($existing) ? $existing : [], $specs)];
     }
 }

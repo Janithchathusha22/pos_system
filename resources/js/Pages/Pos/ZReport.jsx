@@ -25,8 +25,8 @@ export default function ZReport({ shift, report }) {
                 }
             />
             <Card className="print-area max-w-lg">
-                <div className="mb-2 text-center font-semibold">{tenant.name}</div>
-                <ReportLines report={report} currency={tenant.currency} t={t} />
+                <div className="mb-2 text-center font-semibold">{tenant?.name}</div>
+                <ReportLines report={report} currency={tenant?.currency} t={t} />
             </Card>
         </>
     );

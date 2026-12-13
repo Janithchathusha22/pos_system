@@ -90,6 +90,8 @@ class CheckoutService
 
             $totals = $this->taxCalculator->calculate($tenant, $lines, (float) ($payload['discount'] ?? 0), $applyServiceCharge);
 
+            $this->enforceDiscountLimit($user, $lines, (float) ($payload['discount'] ?? 0), $payload['discount_pin'] ?? null, $offline);
+
             [$payments, $tendered, $change] = $this->resolvePayments($payload['payments'], $totals['total'], $customer, $offline);
 
             $createdAt = $offline && ! empty($payload['created_at']) ? Carbon::parse($payload['created_at']) : now();
@@ -361,6 +363,47 @@ class CheckoutService
         }
 
         return [$normalised, $tendered, $change];
+    }
+
+    /**
+     * Cashiers cannot grant > 5% total discount (line + bill) without a valid Manager / Owner PIN.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function enforceDiscountLimit(User $user, array $lines, float $billDiscount, ?string $pin, bool $offline): void
+    {
+        if ($offline || $user->isManager()) {
+            return;
+        }
+
+        $gross = 0.0;
+        $lineDiscounts = 0.0;
+        foreach ($lines as $line) {
+            $lineDiscounts += (float) ($line['discount'] ?? 0);
+            $gross += ((float) $line['unit_price'] * (float) $line['quantity']);
+        }
+
+        $totalDiscount = round($billDiscount + $lineDiscounts, 2);
+        if ($totalDiscount <= 0.01 || $gross <= 0) {
+            return;
+        }
+
+        $maxAllowed = round($gross * 0.05, 2);
+        if ($totalDiscount <= $maxAllowed + 0.01) {
+            return;
+        }
+
+        $approved = filled($pin) && User::query()
+            ->where('tenant_id', $user->tenant_id)
+            ->role(['owner', 'manager'])
+            ->get()
+            ->contains(fn (User $manager) => $manager->pinMatches((string) $pin));
+
+        if (! $approved) {
+            throw ValidationException::withMessages([
+                'discount_pin' => __('Discounts above 5% require a valid Manager PIN.'),
+            ]);
+        }
     }
 
     private function nextInvoiceNumber(User $user): string
