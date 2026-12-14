@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Inventory;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductBatch;
+use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Services\Inventory\StockService;
 use App\Services\Pharmacy\UnitConversionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,6 +25,7 @@ class StockController extends Controller
         $user = $request->user();
         $branchId = $user->branch_id;
         $isPharmacy = $user->tenant->hasFeature('pharmacy');
+        $hasSerials = $user->tenant->hasFeature('serials') || $user->tenant->hasFeature('computer');
 
         $pharmacyBatches = $isPharmacy
             ? ProductBatch::with('product:id,name,brand_name,generic_name,strength,rack_location,base_unit_name,units_per_card,cards_per_box')
@@ -50,6 +54,76 @@ class StockController extends Controller
                 ])
             : [];
 
+        $serials = null;
+        $serialSummary = null;
+        $serialProducts = [];
+        $serialFilters = [
+            'serial_search' => trim($request->string('serial_search')->toString()),
+            'serial_status' => $request->string('serial_status')->toString() ?: 'all',
+            'serial_product_id' => $request->string('serial_product_id')->toString(),
+        ];
+
+        if ($hasSerials) {
+            $serialSearch = $serialFilters['serial_search'];
+            $serialStatus = $serialFilters['serial_status'];
+            $serialProductId = $serialFilters['serial_product_id'];
+
+            $serials = SerialNumber::with([
+                'product:id,name,sku,warranty_months,cost_price',
+                'sale:id,invoice_no,customer_id,created_at',
+                'sale.customer:id,name,phone',
+            ])
+                ->where('branch_id', $branchId)
+                ->when($serialStatus && $serialStatus !== 'all', fn ($q) => $q->where('status', $serialStatus))
+                ->when($serialProductId !== '', fn ($q) => $q->where('product_id', (int) $serialProductId))
+                ->when($serialSearch !== '', function ($q) use ($serialSearch) {
+                    $q->where(function ($inner) use ($serialSearch) {
+                        $inner->where('serial', 'like', "%{$serialSearch}%")
+                            ->orWhere('serial_2', 'like', "%{$serialSearch}%")
+                            ->orWhereHas('product', fn ($pq) => $pq->where('sku', 'like', "%{$serialSearch}%")->orWhere('search_text', 'like', '%'.mb_strtolower($serialSearch).'%'))
+                            ->orWhereHas('sale', fn ($sq) => $sq->where('invoice_no', 'like', "%{$serialSearch}%"));
+                    });
+                })
+                ->orderByRaw("case when status = 'in_stock' then 0 else 1 end")
+                ->latest('id')
+                ->paginate(25)
+                ->withQueryString()
+                ->through(fn (SerialNumber $sn) => [
+                    'id' => $sn->id,
+                    'serial' => $sn->serial,
+                    'serial_2' => $sn->serial_2,
+                    'status' => $sn->status,
+                    'cost_price' => (float) $sn->cost_price,
+                    'product_id' => $sn->product_id,
+                    'product_name' => $sn->product?->translated('name') ?? '—',
+                    'sku' => $sn->product?->sku,
+                    'warranty_months' => (int) ($sn->product?->warranty_months ?? 0),
+                    'sale_id' => $sn->sale_id,
+                    'invoice_no' => $sn->sale?->invoice_no,
+                    'customer_name' => $sn->sale?->customer?->name,
+                    'sold_at' => $sn->sold_at?->toDateString(),
+                    'created_at' => $sn->created_at?->toDateString(),
+                ]);
+
+            $serialSummary = [
+                'in_stock' => SerialNumber::where('branch_id', $branchId)->where('status', 'in_stock')->count(),
+                'sold' => SerialNumber::where('branch_id', $branchId)->where('status', 'sold')->count(),
+                'in_stock_value' => round((float) SerialNumber::where('branch_id', $branchId)->where('status', 'in_stock')->sum('cost_price'), 2),
+            ];
+
+            $serialProducts = Product::where('type', 'serial')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->get(['id', 'name', 'sku', 'cost_price', 'warranty_months'])
+                ->map(fn (Product $p) => [
+                    'id' => $p->id,
+                    'name' => $p->translated('name'),
+                    'sku' => $p->sku,
+                    'cost_price' => (float) $p->cost_price,
+                    'warranty_months' => (int) ($p->warranty_months ?? 0),
+                ]);
+        }
+
         return Inertia::render('Inventory/Stock', [
             'movements' => StockMovement::with('product:id,name,base_unit')
                 ->where('branch_id', $branchId)
@@ -64,8 +138,63 @@ class StockController extends Controller
                 ->limit(100)
                 ->get(),
             'pharmacyBatches' => $pharmacyBatches,
+            'serials' => $serials,
+            'serialSummary' => $serialSummary,
+            'serialProducts' => $serialProducts,
+            'serialFilters' => $serialFilters,
             'products' => Product::where('track_stock', true)->whereNotIn('type', ['serial', 'batch'])->orderBy('id')->get(['id', 'name', 'base_unit']),
         ]);
+    }
+
+    public function bulkAddSerials(Request $request, StockService $stock): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $user->tenant_id)->where('type', 'serial')],
+            'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'serials_text' => ['required', 'string', 'max:50000'],
+            'note' => ['nullable', 'string', 'max:160'],
+        ]);
+
+        $rawTokens = preg_split('/[\r\n,;]+/', $data['serials_text']) ?: [];
+        $cleanSerials = array_values(array_unique(array_filter(array_map('trim', $rawTokens))));
+
+        if (count($cleanSerials) === 0) {
+            throw ValidationException::withMessages(['serials_text' => __('Enter at least one valid serial number.')]);
+        }
+
+        $product = Product::findOrFail($data['product_id']);
+        $costPrice = isset($data['cost_price']) && $data['cost_price'] !== '' ? (float) $data['cost_price'] : (float) $product->cost_price;
+
+        DB::transaction(function () use ($user, $product, $cleanSerials, $costPrice, $data, $stock): void {
+            $existing = SerialNumber::where('product_id', $product->id)
+                ->whereIn('serial', $cleanSerials)
+                ->pluck('serial')
+                ->all();
+
+            if (count($existing) > 0) {
+                throw ValidationException::withMessages([
+                    'serials_text' => __('Already exists in inventory: :serials', ['serials' => implode(', ', array_slice($existing, 0, 5))]),
+                ]);
+            }
+
+            foreach ($cleanSerials as $serial) {
+                SerialNumber::create([
+                    'branch_id' => $user->branch_id,
+                    'product_id' => $product->id,
+                    'serial' => $serial,
+                    'status' => 'in_stock',
+                    'cost_price' => $costPrice,
+                ]);
+            }
+
+            $stock->adjust($user->branch_id, $product, null, count($cleanSerials), 'IN', [
+                'user_id' => $user->id,
+                'note' => $data['note'] ?: 'Bulk serial intake ('.count($cleanSerials).' S/Ns)',
+            ]);
+        });
+
+        return back()->with('success', __(':count serial number(s) added to stock.', ['count' => count($cleanSerials)]));
     }
 
     public function adjust(Request $request, StockService $stock): RedirectResponse

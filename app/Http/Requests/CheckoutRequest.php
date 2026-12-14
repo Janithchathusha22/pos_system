@@ -59,6 +59,8 @@ class CheckoutRequest extends FormRequest
             $prefix.'prescription.notes' => ['nullable', 'string', 'max:500'],
             $prefix.'order_type' => ['nullable', Rule::in(['retail', 'dine_in', 'takeaway', 'delivery'])],
             $prefix.'restaurant_table_id' => ['nullable', 'integer'],
+            $prefix.'pc_build_quote_id' => ['nullable', 'integer'],
+            $prefix.'repair_job_id' => ['nullable', 'integer'],
             $prefix.'service_charge' => ['nullable', 'boolean'],
             $prefix.'offline_ref' => ['nullable', 'string', 'max:64'],
             $prefix.'created_at' => ['nullable', 'date'],

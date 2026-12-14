@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Expense;
 use App\Models\PcBuildQuote;
 use App\Models\Prescription;
 use App\Models\Product;
@@ -35,6 +36,10 @@ class DashboardController extends Controller
         $revenue = (float) (clone $today)->sum('total');
         $cost = (float) SaleItem::whereIn('sale_id', $todayIds)->selectRaw('sum(cost_price * quantity) as cost')->value('cost');
         $grossProfit = round($revenue - (float) (clone $today)->sum('vat') - (float) (clone $today)->sum('sscl') - $cost, 2);
+        $todayExpenses = Schema::hasTable('expenses')
+            ? round((float) Expense::where('branch_id', $branchId)->whereDate('expense_date', today())->sum('amount'), 2)
+            : 0.0;
+        $netProfit = round($grossProfit - $todayExpenses, 2);
 
         $last7 = collect(range(6, 0))->map(function (int $daysAgo) use ($completed) {
             $day = Carbon::today()->subDays($daysAgo);
@@ -172,6 +177,8 @@ class DashboardController extends Controller
                 'revenue' => round($revenue, 2),
                 'sales_count' => (clone $today)->count(),
                 'gross_profit' => $isOwner ? $grossProfit : null,
+                'today_expenses' => $isOwner ? $todayExpenses : null,
+                'net_profit' => $isOwner ? $netProfit : null,
                 'tax' => round((float) (clone $today)->sum('vat') + (float) (clone $today)->sum('sscl'), 2),
                 'expiring_value' => $expiringValue,
                 'prescriptions_today' => $isPharmacy ? Prescription::where('branch_id', $branchId)->whereDate('created_at', today())->count() : 0,

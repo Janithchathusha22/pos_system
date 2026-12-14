@@ -8,6 +8,7 @@ import AppLayout from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 import { loadCatalog, pendingCount, queueSale, syncPendingSales } from '../../lib/offline';
 import { api, firstError, money, num, parseWeighedBarcode, round2, uuid } from '../../lib/util';
+import { buildSaleWhatsAppUrl } from '../../lib/whatsapp';
 
 const PAYMENT_METHODS = ['cash', 'card', 'qr', 'bank', 'credit'];
 
@@ -147,6 +148,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     const [category, setCategory] = useState(null);
     const [cart, setCart] = useState(() => (table?.open_order?.items ?? []).map((item) => ({ ...item, key: item.key ?? uuid() })));
     const [activeKey, setActiveKey] = useState(null);
+    const [linkedQuote, setLinkedQuote] = useState(quote);
+    const [linkedRepair, setLinkedRepair] = useState(repair);
     const [customerId, setCustomerId] = useState('');
     const [cartDiscount, setCartDiscount] = useState(0);
     const [discountPin, setDiscountPin] = useState('');
@@ -162,6 +165,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     const [dosageLineKey, setDosageLineKey] = useState(null);
     const [substituteModal, setSubstituteModal] = useState(null);
     const [receipt, setReceipt] = useState(null);
+    const [waPhone, setWaPhone] = useState('');
     const [printMode, setPrintMode] = useState('receipt');
     const [labelLocale, setLabelLocale] = useState(locale);
     const [message, setMessage] = useState(null);
@@ -231,26 +235,26 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
         const serviceLine = (label, price) =>
             serviceProduct
                 ? {
-                      key: uuid(),
-                      product_id: serviceProduct.id,
-                      variant_id: null,
-                      unit_id: null,
-                      product_batch_id: null,
-                      sold_unit_type: null,
-                      name: { en: label, si: label, ta: label },
-                      unit_name: serviceProduct.base_unit,
-                      list_price: serviceProduct.sell_price,
-                      price: round2(price),
-                      price_overridden: true,
-                      quantity: 1,
-                      discount: 0,
-                      serials: [],
-                      dosage_instruction_json: null,
-                      note: label,
-                      is_taxable: serviceProduct.is_taxable,
-                      send_to_kitchen: false,
-                      kot_sent: 0,
-                  }
+                    key: uuid(),
+                    product_id: serviceProduct.id,
+                    variant_id: null,
+                    unit_id: null,
+                    product_batch_id: null,
+                    sold_unit_type: null,
+                    name: { en: label, si: label, ta: label },
+                    unit_name: serviceProduct.base_unit,
+                    list_price: serviceProduct.sell_price,
+                    price: round2(price),
+                    price_overridden: true,
+                    quantity: 1,
+                    discount: 0,
+                    serials: [],
+                    dosage_instruction_json: null,
+                    note: label,
+                    is_taxable: serviceProduct.is_taxable,
+                    send_to_kitchen: false,
+                    kot_sent: 0,
+                }
                 : null;
 
         const next = [];
@@ -493,6 +497,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
         setCartDiscount(0);
         setDiscountPin('');
         setActiveKey(null);
+        setLinkedQuote(null);
+        setLinkedRepair(null);
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
         focusSearch();
     };
@@ -588,12 +594,15 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             prescription: hasRxPayload ? rxData : null,
             order_type: orderType,
             restaurant_table_id: table?.id ?? null,
+            pc_build_quote_id: linkedQuote?.id ?? null,
+            repair_job_id: linkedRepair?.id ?? null,
             service_charge: serviceChargeOn,
             locale,
         };
 
         const finish = (sale) => {
             setReceipt(sale);
+            setWaPhone(sale.customer?.phone ?? '');
             setPrintMode('receipt');
             setPaying(false);
             refreshCatalog();
@@ -819,9 +828,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                     tabIndex={0}
                                     onClick={() => selectProduct(product)}
                                     onKeyDown={(e) => e.key === 'Enter' && selectProduct(product)}
-                                    className={`group relative flex min-h-32 cursor-pointer flex-col justify-between rounded-2xl border bg-surface p-3 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-[0_12px_24px_-12px_rgba(15,106,92,0.35)] ${
-                                        outOfStock ? 'border-danger-600/35 bg-danger-50/20' : 'border-line'
-                                    }`}
+                                    className={`group relative flex min-h-32 cursor-pointer flex-col justify-between rounded-2xl border bg-surface p-3 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-[0_12px_24px_-12px_rgba(15,106,92,0.35)] ${outOfStock ? 'border-danger-600/35 bg-danger-50/20' : 'border-line'
+                                        }`}
                                 >
                                     {!isPharmacy && !outOfStock && (
                                         <span className="absolute top-2.5 right-2.5 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white opacity-0 shadow transition group-hover:opacity-100">
@@ -901,11 +909,10 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                             <button
                                                 type="button"
                                                 onClick={(e) => openSubstitutes(product, e)}
-                                                className={`mt-1 w-full rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
-                                                    outOfStock
+                                                className={`mt-1 w-full rounded-md border px-2 py-1 text-[11px] font-semibold transition ${outOfStock
                                                         ? 'border-saffron-500 bg-saffron-100 text-saffron-700 hover:bg-saffron-500 hover:text-ink'
                                                         : 'border-line bg-paper/70 text-ink-soft hover:border-brand-500 hover:text-brand-700'
-                                                }`}
+                                                    }`}
                                             >
                                                 ⇄ {t('Substitutes')}
                                             </button>
@@ -961,6 +968,28 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         ))}
                     </Select>
                 </div>
+
+                {/* Linked PC Quote or Repair Job Banner */}
+                {(linkedQuote || linkedRepair) && (
+                    <div className="flex items-center justify-between gap-2 border-b border-brand-500/20 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
+                        <span className="truncate">
+                            {linkedQuote
+                                ? `🖥 ${t('PC Quote')}: ${linkedQuote.quote_no} (${linkedQuote.build_title})`
+                                : `🔧 ${t('Repair Job')}: ${linkedRepair.job_no} (${linkedRepair.device_brand_model})`}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setLinkedQuote(null);
+                                setLinkedRepair(null);
+                            }}
+                            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] hover:bg-brand-100"
+                            title={t('Unlink')}
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
 
                 {/* Patient Allergy Warning Banner */}
                 {isPharmacy && customer?.allergies && (
@@ -1086,11 +1115,10 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                         <button
                                             type="button"
                                             onClick={() => setDosageLineKey(line.key)}
-                                            className={`col-span-2 h-7 rounded border text-[11px] font-semibold ${
-                                                line.dosage_instruction_json
+                                            className={`col-span-2 h-7 rounded border text-[11px] font-semibold ${line.dosage_instruction_json
                                                     ? 'border-brand-500 bg-brand-50 text-brand-700'
                                                     : 'border-line bg-paper text-ink-soft hover:border-brand-500'
-                                            }`}
+                                                }`}
                                             title={t('Set Dosage Label')}
                                         >
                                             {t('Dose')}
@@ -1235,9 +1263,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
 
             {message && (
                 <div
-                    className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${
-                        message.tone === 'ok' ? 'bg-ink text-white' : 'bg-danger-600 text-white'
-                    }`}
+                    className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${message.tone === 'ok' ? 'bg-ink text-white' : 'bg-danger-600 text-white'
+                        }`}
                     role="status"
                 >
                     {message.text}
@@ -1524,24 +1551,41 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         )}
                     </div>
 
-                    <div className="mt-4 flex flex-wrap gap-2">
-                        <Button variant="secondary" className="flex-1" onClick={() => triggerPrint('receipt')}>
-                            {t('Print Receipt')}
-                        </Button>
-                        {isPharmacy && (
-                            <Button variant="accent" className="flex-1" onClick={() => triggerPrint('labels')}>
-                                {t('Print Dosage Labels')}
+                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-50/70 p-2.5">
+                            <Input
+                                value={waPhone}
+                                onChange={(e) => setWaPhone(e.target.value)}
+                                placeholder={t('Customer WhatsApp (e.g. 0771234567) — optional')}
+                                className="h-9 flex-1 bg-white text-xs"
+                            />
+                            <a
+                                href={buildSaleWhatsAppUrl(receipt, tenant, waPhone)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                            >
+                                💬 {t('Send Bill on WhatsApp')}
+                            </a>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <Button variant="secondary" className="flex-1" onClick={() => triggerPrint('receipt')}>
+                                {t('Print Receipt')}
                             </Button>
-                        )}
-                        {showWarranty && !isPharmacy && (
-                            <Button variant="dark" className="flex-1" onClick={() => triggerPrint('warranty')}>
-                                🛡 {t('Print Warranty Certificate')}
+                            {isPharmacy && (
+                                <Button variant="accent" className="flex-1" onClick={() => triggerPrint('labels')}>
+                                    {t('Print Dosage Labels')}
+                                </Button>
+                            )}
+                            {showWarranty && !isPharmacy && (
+                                <Button variant="dark" className="flex-1" onClick={() => triggerPrint('warranty')}>
+                                    🛡 {t('Print Warranty Certificate')}
+                                </Button>
+                            )}
+                            <Button className="flex-1" autoFocus onClick={() => (setReceipt(null), focusSearch())}>
+                                {t('New sale')}
                             </Button>
-                        )}
-                        <Button className="flex-1" autoFocus onClick={() => (setReceipt(null), focusSearch())}>
-                            {t('New sale')}
-                        </Button>
-                    </div>
+                        </div>
                 </Modal>
             )}
         </div>

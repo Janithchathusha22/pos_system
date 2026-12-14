@@ -9,6 +9,7 @@ use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -114,13 +115,25 @@ class StockService
     public function receiveGrn(array $data, User $user): Grn
     {
         return DB::transaction(function () use ($data, $user): Grn {
+            $supplier = ! empty($data['supplier_id'])
+                ? Supplier::lockForUpdate()->find($data['supplier_id'])
+                : null;
+
+            $dueDate = $supplier !== null
+                ? now()->addDays(max(0, (int) $supplier->credit_days))->toDateString()
+                : ($data['due_date'] ?? null);
+
             $grn = Grn::create([
                 'tenant_id' => $user->tenant_id,
                 'branch_id' => $data['branch_id'],
-                'supplier_id' => $data['supplier_id'] ?? null,
+                'supplier_id' => $supplier?->id,
                 'user_id' => $user->id,
                 'grn_no' => 'GRN-'.now()->format('ymd').'-'.str_pad((string) (Grn::count() + 1), 4, '0', STR_PAD_LEFT),
                 'supplier_invoice' => $data['supplier_invoice'] ?? null,
+                'due_date' => $dueDate,
+                'payment_status' => 'unpaid',
+                'paid_amount' => 0,
+                'notes' => $data['notes'] ?? null,
             ]);
 
             $total = 0;
@@ -182,7 +195,22 @@ class StockService
                 $total += $quantity * (float) $line['cost_price'];
             }
 
-            $grn->update(['total' => $total]);
+            $total = round($total, 2);
+            $paidAmount = min($total, max(0, (float) ($data['paid_amount'] ?? 0)));
+            $status = $paidAmount >= $total && $total > 0 ? 'paid' : ($paidAmount > 0 ? 'partial' : 'unpaid');
+
+            $grn->update([
+                'total' => $total,
+                'paid_amount' => round($paidAmount, 2),
+                'payment_status' => $status,
+            ]);
+
+            if ($supplier !== null) {
+                $balanceAdded = round($total - $paidAmount, 2);
+                if ($balanceAdded > 0) {
+                    $supplier->increment('balance_due', $balanceAdded);
+                }
+            }
 
             return $grn;
         });

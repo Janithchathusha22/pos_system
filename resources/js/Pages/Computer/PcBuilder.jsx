@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Badge, Button, Card, Empty, Field, Input, Modal, Select, Table, TechHero } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 import { money, num } from '../../lib/util';
+import { buildQuoteWhatsAppUrl } from '../../lib/whatsapp';
 
 const PC_SLOTS = [
     { key: 'cpu', label: 'Processor (CPU)', icon: 'CPU', hint: 'Ryzen / Intel Core' },
@@ -223,16 +224,14 @@ export default function PcBuilder({ products = [], customers = [], quotes }) {
                                 return (
                                     <div
                                         key={slot.key}
-                                        className={`rounded-2xl border p-3 transition ${
-                                            prod ? 'border-brand-500/40 bg-brand-50/35' : 'border-line bg-surface hover:border-ink/20'
-                                        }`}
+                                        className={`rounded-2xl border p-3 transition ${prod ? 'border-brand-500/40 bg-brand-50/35' : 'border-line bg-surface hover:border-ink/20'
+                                            }`}
                                     >
                                         <div className="grid items-center gap-2.5 sm:grid-cols-12">
                                             <div className="flex items-center gap-2.5 sm:col-span-4">
                                                 <div
-                                                    className={`flex h-9 w-11 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold tracking-wider ${
-                                                        prod ? 'bg-brand-600 text-white' : 'bg-paper text-ink-soft'
-                                                    }`}
+                                                    className={`flex h-9 w-11 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold tracking-wider ${prod ? 'bg-brand-600 text-white' : 'bg-paper text-ink-soft'
+                                                        }`}
                                                 >
                                                     {slot.icon}
                                                 </div>
@@ -334,15 +333,14 @@ export default function PcBuilder({ products = [], customers = [], quotes }) {
                             </div>
                             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line">
                                 <div
-                                    className={`h-full rounded-full transition-all ${
-                                        analysis.psuCapacity === 0
+                                    className={`h-full rounded-full transition-all ${analysis.psuCapacity === 0
                                             ? 'bg-brand-500'
                                             : psuLoadPct > 90
-                                              ? 'bg-danger-600'
-                                              : psuLoadPct > 78
-                                                ? 'bg-saffron-500'
-                                                : 'bg-brand-600'
-                                    }`}
+                                                ? 'bg-danger-600'
+                                                : psuLoadPct > 78
+                                                    ? 'bg-saffron-500'
+                                                    : 'bg-brand-600'
+                                        }`}
                                     style={{
                                         width: `${analysis.psuCapacity > 0 ? psuLoadPct : Math.min(100, Math.round(analysis.estimatedWattage / 8))}%`,
                                     }}
@@ -501,18 +499,23 @@ export default function PcBuilder({ products = [], customers = [], quotes }) {
                                         <Button size="sm" variant="secondary" onClick={() => setPreviewQuote(q)}>
                                             {t('Print A4')}
                                         </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="accent"
-                                            href={`/pos?quote=${q.id}`}
-                                            onClick={() => {
-                                                if (q.status !== 'converted') {
-                                                    router.patch(`/computer/pc-builder/${q.id}`, { status: 'converted' }, { preserveState: true });
-                                                }
-                                            }}
+                                        <a
+                                            href={buildQuoteWhatsAppUrl(q, tenant)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
                                         >
-                                            ⚡ {t('Bill in POS')}
-                                        </Button>
+                                            💬 {t('WhatsApp')}
+                                        </a>
+                                        {q.converted_sale_id ? (
+                                            <Button size="sm" variant="secondary" href={`/pos/sales/${q.converted_sale_id}`}>
+                                                ✓ {t('Invoice')}
+                                            </Button>
+                                        ) : (
+                                            <Button size="sm" variant="accent" href={`/pos?quote=${q.id}`}>
+                                                ⚡ {t('Bill in POS')}
+                                            </Button>
+                                        )}
                                     </div>
                                 </td>
                             </tr>
@@ -599,15 +602,23 @@ export default function PcBuilder({ products = [], customers = [], quotes }) {
                             </p>
                         </div>
 
-                        <div className="mt-4 flex justify-end gap-2">
-                            <Button variant="secondary" onClick={() => setPreviewQuote(null)}>
-                                {t('Close')}
-                            </Button>
-                            <Button onClick={() => printA4Quote(previewQuote)}>{t('Print Quotation')}</Button>
+                            <div className="mt-4 flex flex-wrap justify-end gap-2">
+                                <Button variant="secondary" onClick={() => setPreviewQuote(null)}>
+                                    {t('Close')}
+                                </Button>
+                                <a
+                                    href={buildQuoteWhatsAppUrl(previewQuote, tenant)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                                >
+                                    💬 {t('Send Quote on WhatsApp')}
+                                </a>
+                                <Button onClick={() => printA4Quote(previewQuote)}>{t('Print Quotation')}</Button>
+                            </div>
                         </div>
-                    </div>
                 )}
-            </Modal>
+                    </Modal>
         </>
-    );
+            );
 }

@@ -120,11 +120,9 @@ export default function GrnCreate({ suppliers, products }) {
                         <Field label={t('Supplier invoice no.')}>
                             <Input value={data.supplier_invoice} onChange={(e) => setData('supplier_invoice', e.target.value)} />
                         </Field>
-                        {isPharmacy && (
-                            <Field label={t('Paid Now (LKR)')}>
-                                <Input type="number" min="0" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
-                            </Field>
-                        )}
+                        <Field label={t('Paid Now (LKR)')} error={form.errors.paid_amount}>
+                            <Input type="number" min="0" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
+                        </Field>
                         <div className="relative">
                             <Field label={isPharmacy ? t('Add medicine (brand, generic, barcode)') : t('Add product (scan or search)')}>
                                 <Input value={lookup} onChange={(e) => setLookup(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findProduct(e)} autoFocus />
@@ -200,30 +198,61 @@ export default function GrnCreate({ suppliers, products }) {
                             }
 
                             return (
-                                <li key={index} className="grid gap-2 p-3 sm:grid-cols-[1.5fr_repeat(4,1fr)_auto] sm:items-end">
-                                    <div>
-                                        <div className="font-semibold">{tr(product?.name)}</div>
-                                        <div className="text-xs text-ink-soft">
-                                            {t(product?.type)} · {product?.base_unit}
+                                <li key={index} className="space-y-2 p-3">
+                                    <div className="grid gap-2 sm:grid-cols-[1.5fr_repeat(4,1fr)_auto] sm:items-end">
+                                        <div>
+                                            <div className="font-semibold">{tr(product?.name)}</div>
+                                            <div className="text-xs text-ink-soft">
+                                                {t(product?.type)} · {product?.base_unit}
+                                                {product?.type === 'serial' && (
+                                                    <Badge tone="brand" className="ml-1.5">
+                                                        {item.serials.length} S/N
+                                                    </Badge>
+                                                )}
+                                            </div>
                                         </div>
+                                        {product?.type === 'serial' ? (
+                                            <Field label={t('Qty (auto from S/N)')}>
+                                                <Input type="number" disabled value={item.serials.length} />
+                                            </Field>
+                                        ) : (
+                                            <Field label={`${t('Quantity')} (${product?.base_unit})`}>
+                                                <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
+                                            </Field>
+                                        )}
+                                        <Field label={t('Unit cost')}>
+                                            <Input type="number" min="0" step="any" value={item.cost_price} onChange={(e) => update(index, { cost_price: e.target.value })} />
+                                        </Field>
+                                        {product?.type === 'batch' && (
+                                            <>
+                                                <Field label={t('Batch no.')}>
+                                                    <Input value={item.batch_no} onChange={(e) => update(index, { batch_no: e.target.value })} />
+                                                </Field>
+                                                <Field label={t('Expiry date')}>
+                                                    <Input type="date" value={item.expiry_date} onChange={(e) => update(index, { expiry_date: e.target.value })} />
+                                                </Field>
+                                            </>
+                                        )}
+                                        <Button variant="ghost" onClick={() => setData('items', data.items.filter((_, i) => i !== index))}>✕</Button>
                                     </div>
-                                    <Field label={`${t('Quantity')} (${product?.base_unit})`}>
-                                        <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
-                                    </Field>
-                                    <Field label={t('Unit cost')}>
-                                        <Input type="number" min="0" step="any" value={item.cost_price} onChange={(e) => update(index, { cost_price: e.target.value })} />
-                                    </Field>
-                                    {product?.type === 'batch' && (
-                                        <>
-                                            <Field label={t('Batch no.')}>
-                                                <Input value={item.batch_no} onChange={(e) => update(index, { batch_no: e.target.value })} />
-                                            </Field>
-                                            <Field label={t('Expiry date')}>
-                                                <Input type="date" value={item.expiry_date} onChange={(e) => update(index, { expiry_date: e.target.value })} />
-                                            </Field>
-                                        </>
+                                    {product?.type === 'serial' && (
+                                        <Field label={t('IMEI / serials (one per line or comma-separated)')}>
+                                            <textarea
+                                                rows={3}
+                                                value={item.serialText ?? ''}
+                                                onChange={(e) => {
+                                                    const text = e.target.value;
+                                                    const parsed = text
+                                                        .split(/[\r\n,]+/)
+                                                        .map((s) => s.trim())
+                                                        .filter(Boolean);
+                                                    update(index, { serialText: text, serials: parsed, quantity: parsed.length });
+                                                }}
+                                                placeholder="SN-RTX4060-001&#10;SN-RTX4060-002"
+                                                className="w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
+                                            />
+                                        </Field>
                                     )}
-                                    <Button variant="ghost" onClick={() => setData('items', data.items.filter((_, i) => i !== index))}>✕</Button>
                                 </li>
                             );
                         })}
@@ -233,10 +262,17 @@ export default function GrnCreate({ suppliers, products }) {
                     )}
                 </Card>
 
-                <div className="flex items-center justify-end gap-4">
-                    <span className="tabular text-lg font-bold">
-                        {t('Total')}: {money(total, tenant?.currency)}
-                    </span>
+                <div className="flex flex-wrap items-center justify-end gap-4">
+                    <div className="text-right">
+                        <div className="tabular text-lg font-bold">
+                            {t('Total')}: {money(total, tenant?.currency)}
+                        </div>
+                        {data.supplier_id && total > Number(data.paid_amount || 0) && (
+                            <div className="tabular text-xs font-semibold text-amber-700">
+                                {t('Credit Payable to Supplier')}: {money(Math.max(0, total - Number(data.paid_amount || 0)), tenant?.currency)}
+                            </div>
+                        )}
+                    </div>
                     <Button type="submit" size="lg" disabled={form.processing || data.items.length === 0}>
                         {t('Post GRN')} ({num(data.items.length, 0)})
                     </Button>

@@ -15,7 +15,17 @@ export default function BatchExpiry({ bucket, batches, totals }) {
             <PageHeader
                 title={t('Batch Expiry Report')}
                 subtitle={t('Track expired stock and near-expiry value at risk for timely distributor returns.')}
-                actions={<Button variant="secondary" onClick={() => window.print()}>{t('Print')}</Button>}
+                actions={
+                    <>
+                        <a
+                            href={`/reports/batch-expiry?bucket=${encodeURIComponent(bucket)}&export=csv`}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
+                        >
+                            ⬇ {t('Export Excel (CSV)')}
+                        </a>
+                        <Button variant="secondary" onClick={() => window.print()}>{t('Print')}</Button>
+                    </>
+                }
             />
 
             <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">

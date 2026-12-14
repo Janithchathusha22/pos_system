@@ -124,10 +124,16 @@ export default function Repairs({ jobs, counts = {}, filters = {}, customers = [
                             WhatsApp
                         </a>
                     )}
-                    {['ready', 'collected'].includes(job.status) && (
-                        <a href={`/pos?repair=${job.id}`} className="rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-700">
-                            ⚡ {t('Bill')}
+                    {job.sale_id ? (
+                        <a href={`/pos/sales/${job.sale_id}`} className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700 ring-1 ring-brand-500/25 hover:bg-brand-100">
+                            ✓ {t('Invoice')}
                         </a>
+                    ) : (
+                        ['ready', 'collected'].includes(job.status) && (
+                            <a href={`/pos?repair=${job.id}`} className="rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-700">
+                                ⚡ {t('Bill')}
+                            </a>
+                        )
                     )}
                 </div>
             </div>

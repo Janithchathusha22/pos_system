@@ -6,8 +6,10 @@ use App\Events\SaleCompleted;
 use App\Models\CashShift;
 use App\Models\Customer;
 use App\Models\Doctor;
+use App\Models\PcBuildQuote;
 use App\Models\Prescription;
 use App\Models\Product;
+use App\Models\RepairJob;
 use App\Models\RestaurantTable;
 use App\Models\Sale;
 use App\Models\Tenant;
@@ -22,6 +24,7 @@ use App\Services\Pos\Allocators\StandardAllocator;
 use App\Services\Pos\Allocators\StockAllocator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -126,6 +129,22 @@ class CheckoutService
 
             if ($sale->restaurant_table_id) {
                 RestaurantTable::whereKey($sale->restaurant_table_id)->update(['status' => 'available', 'open_order' => null]);
+            }
+
+            if (! empty($payload['pc_build_quote_id']) && Schema::hasTable('pc_build_quotes')) {
+                PcBuildQuote::whereKey((int) $payload['pc_build_quote_id'])
+                    ->update(['status' => 'converted', 'converted_sale_id' => $sale->id]);
+            }
+
+            if (! empty($payload['repair_job_id']) && Schema::hasTable('repair_jobs')) {
+                $repairJob = RepairJob::whereKey((int) $payload['repair_job_id'])->first();
+                if ($repairJob !== null) {
+                    $repairJob->update([
+                        'status' => 'collected',
+                        'sale_id' => $sale->id,
+                        'completed_at' => $repairJob->completed_at ?? now(),
+                    ]);
+                }
             }
 
             SaleCompleted::dispatch($sale->load('items', 'payments'));

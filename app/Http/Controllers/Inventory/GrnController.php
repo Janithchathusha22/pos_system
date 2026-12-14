@@ -76,6 +76,8 @@ class GrnController extends Controller
         $data = $request->validate([
             'supplier_id' => ['nullable', Rule::exists('suppliers', 'id')->where('tenant_id', $tenantId)],
             'supplier_invoice' => ['nullable', 'string', 'max:64'],
+            'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $tenantId)],
             'items.*.variant_id' => ['nullable', 'integer'],

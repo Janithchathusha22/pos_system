@@ -17,27 +17,39 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
 
     const tiles = isPharmacy
         ? [
-              { label: t("Today's Revenue"), value: money(stats.revenue, currency), accent: 'border-l-brand-600' },
-              { label: t('Sales Today'), value: num(stats.sales_count, 0), accent: 'border-l-brand-500' },
-              isOwner
-                  ? { label: t('Gross Profit'), value: money(stats.gross_profit ?? 0, currency), accent: 'border-l-emerald-600' }
-                  : { label: t('Prescriptions Today'), value: num(stats.prescriptions_today ?? 0, 0), accent: 'border-l-brand-500' },
-              {
-                  label: t('Expiring / Expired Value'),
-                  value: money(stats.expiring_value ?? 0, currency),
-                  accent: stats.expiring_value > 0 ? 'border-l-danger-600 text-danger-600' : 'border-l-saffron-500',
-              },
-          ]
+            { label: t("Today's Revenue"), value: money(stats.revenue, currency), accent: 'border-l-brand-600' },
+            { label: t('Sales Today'), value: num(stats.sales_count, 0), accent: 'border-l-brand-500' },
+            isOwner
+                    ? {
+                        label: t('Net Profit (Today)'),
+                        value: money(stats.net_profit ?? stats.gross_profit ?? 0, currency),
+                        sub: `${t('Gross')}: ${money(stats.gross_profit ?? 0, '')} · ${t('Exp')}: ${money(stats.today_expenses ?? 0, '')}`,
+                        href: '/finance/expenses',
+                        accent: (stats.net_profit ?? 0) < 0 ? 'border-l-danger-600 text-danger-600' : 'border-l-emerald-600',
+                    }
+                    : { label: t('Prescriptions Today'), value: num(stats.prescriptions_today ?? 0, 0), accent: 'border-l-brand-500' },
+            {
+                label: t('Expiring / Expired Value'),
+                value: money(stats.expiring_value ?? 0, currency),
+                accent: stats.expiring_value > 0 ? 'border-l-danger-600 text-danger-600' : 'border-l-saffron-500',
+            },
+        ]
         : [
-              { label: t("Today's revenue"), value: money(stats.revenue, currency), accent: 'border-l-brand-600' },
-              { label: t('Sales today'), value: num(stats.sales_count, 0), accent: 'border-l-brand-500' },
-              isOwner
-                  ? { label: t('Gross profit'), value: money(stats.gross_profit ?? 0, currency), accent: 'border-l-emerald-600' }
-                  : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
-              isComputer
-                  ? { label: t('Repairs Ready'), value: num(computerOps?.ready_repairs ?? 0, 0), accent: 'border-l-brand-500' }
-                  : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
-          ];
+            { label: t("Today's revenue"), value: money(stats.revenue, currency), accent: 'border-l-brand-600' },
+            { label: t('Sales today'), value: num(stats.sales_count, 0), accent: 'border-l-brand-500' },
+            isOwner
+                    ? {
+                        label: t('Net Profit (Today)'),
+                        value: money(stats.net_profit ?? stats.gross_profit ?? 0, currency),
+                        sub: `${t('Gross')}: ${money(stats.gross_profit ?? 0, '')} · ${t('Exp')}: ${money(stats.today_expenses ?? 0, '')}`,
+                        href: '/finance/expenses',
+                        accent: (stats.net_profit ?? 0) < 0 ? 'border-l-danger-600 text-danger-600' : 'border-l-emerald-600',
+                    }
+                    : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
+            isComputer
+                ? { label: t('Repairs Ready'), value: num(computerOps?.ready_repairs ?? 0, 0), accent: 'border-l-brand-500' }
+                : { label: t('Tax collected'), value: money(stats.tax, currency), accent: 'border-l-saffron-500' },
+        ];
 
     const activeExpiryList = expiryTabs ? (expiryTabs[expiryTab] ?? []) : [];
 
@@ -58,15 +70,19 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
                 {tiles.map((tile, i) => (
                     <div
                         key={tile.label}
-                        className={`relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_-14px_rgba(16,24,40,0.35)] ${
-                            i === 0 ? 'bg-gradient-to-br from-brand-600 to-emerald-800 text-white' : 'border border-line/80 bg-surface'
-                        }`}
+                        className={`relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_-14px_rgba(16,24,40,0.35)] ${i === 0 ? 'bg-gradient-to-br from-brand-600 to-emerald-800 text-white' : 'border border-line/80 bg-surface'
+                            }`}
                     >
                         <div className={`pointer-events-none absolute -top-8 -right-8 size-24 rounded-full ${i === 0 ? 'bg-white/10' : 'bg-brand-50'}`} />
                         <div className={`relative text-[11px] font-semibold uppercase tracking-wider ${i === 0 ? 'text-emerald-100' : 'text-ink-soft'}`}>{tile.label}</div>
                         <div className={`tabular relative mt-1.5 text-2xl font-extrabold tracking-tight ${i === 0 ? '' : tile.accent.includes('text-danger') ? 'text-danger-600' : ''}`}>
                             {tile.value}
                         </div>
+                        {tile.sub && (
+                            <Link href={tile.href || '/finance/expenses'} className="relative mt-1 block truncate text-[11px] font-semibold text-brand-700 hover:underline">
+                                {tile.sub} →
+                            </Link>
+                        )}
                     </div>
                 ))}
             </div>
@@ -178,27 +194,24 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
                             <button
                                 type="button"
                                 onClick={() => setExpiryTab('expired')}
-                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                    expiryTab === 'expired' ? 'bg-danger-600 text-white shadow-sm' : 'text-danger-600 hover:bg-danger-50'
-                                }`}
+                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${expiryTab === 'expired' ? 'bg-danger-600 text-white shadow-sm' : 'text-danger-600 hover:bg-danger-50'
+                                    }`}
                             >
                                 {t('Expired')} ({expiryTabs.expired.length})
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setExpiryTab('within_30')}
-                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                    expiryTab === 'within_30' ? 'bg-orange-600 text-white shadow-sm' : 'text-orange-700 hover:bg-orange-50'
-                                }`}
+                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${expiryTab === 'within_30' ? 'bg-orange-600 text-white shadow-sm' : 'text-orange-700 hover:bg-orange-50'
+                                    }`}
                             >
                                 ≤ 30 {t('Days')} ({expiryTabs.within_30.length})
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setExpiryTab('within_90')}
-                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                    expiryTab === 'within_90' ? 'bg-saffron-500 text-ink shadow-sm' : 'text-saffron-700 hover:bg-saffron-100/70'
-                                }`}
+                                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${expiryTab === 'within_90' ? 'bg-saffron-500 text-ink shadow-sm' : 'text-saffron-700 hover:bg-saffron-100/70'
+                                    }`}
                             >
                                 ≤ 90 {t('Days')} ({expiryTabs.within_90.length})
                             </button>

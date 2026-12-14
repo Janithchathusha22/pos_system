@@ -6,6 +6,8 @@ use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Finance\ExpenseController;
+use App\Http\Controllers\Inventory\BarcodeController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\GrnController;
 use App\Http\Controllers\Inventory\ProductController;
@@ -55,6 +57,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/sales/sync', [SaleController::class, 'sync'])->name('sales.sync');
         Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
         Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+        Route::post('/sales/{sale}/return', [SaleController::class, 'returnItems'])->name('sales.return');
         Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
 
         Route::get('/shift', [ShiftController::class, 'show'])->name('shift.show');
@@ -110,8 +113,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/grns', [GrnController::class, 'store'])->name('grns.store');
         Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
         Route::post('/stock/adjust', [StockController::class, 'adjust'])->name('stock.adjust');
+        Route::post('/stock/serials', [StockController::class, 'bulkAddSerials'])->name('stock.serials.store');
+        Route::get('/barcodes', [BarcodeController::class, 'index'])->name('barcodes.index');
         Route::get('/returns', [SupplierReturnController::class, 'index'])->name('returns.index');
         Route::post('/returns', [SupplierReturnController::class, 'store'])->name('returns.store');
+    });
+
+    /* ---------------- Finance & Cashbook module ---------------- */
+    Route::prefix('finance')->name('finance.')->middleware('role:owner|manager')->group(function () {
+        Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
     });
 
     /* ---------------- Reports module ---------------- */

@@ -21,7 +21,17 @@ export default function DailySales({ filters, summary, byPayment, daily }) {
             <PageHeader
                 title={t('Daily Sales Report')}
                 subtitle={t('Branch revenue breakdown by day and payment method.')}
-                actions={<Button variant="secondary" onClick={() => window.print()}>{t('Print')}</Button>}
+                actions={
+                    <>
+                        <a
+                            href={`/reports/daily-sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&export=csv`}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
+                        >
+                            ⬇ {t('Export Excel (CSV)')}
+                        </a>
+                        <Button variant="secondary" onClick={() => window.print()}>{t('Print')}</Button>
+                    </>
+                }
             />
 
             <form onSubmit={apply} className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface p-3">
