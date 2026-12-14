@@ -22,8 +22,10 @@ function waLink(phone, text) {
 
 export default function Repairs({ jobs, counts = {}, filters = {}, customers = [] }) {
     const { t } = useT();
-    const { tenant } = usePage().props;
+    const { tenant, auth } = usePage().props;
+    const isOwner = Boolean(auth?.user?.is_owner);
     const currency = tenant?.currency ?? 'LKR';
+    const [seeding, setSeeding] = useState(false);
     const [intakeOpen, setIntakeOpen] = useState(false);
     const [editing, setEditing] = useState(null);
     const [slip, setSlip] = useState(null);
@@ -204,6 +206,20 @@ export default function Repairs({ jobs, counts = {}, filters = {}, customers = [
             {list.length === 0 ? (
                 <Card>
                     <Empty>{t('No repair jobs yet. Click “New Repair Intake” to check in a device.')}</Empty>
+                    {isOwner && (
+                        <div className="mt-2 flex justify-center pb-4">
+                            <Button
+                                variant="secondary"
+                                disabled={seeding}
+                                onClick={() => {
+                                    setSeeding(true);
+                                    router.post('/settings/sample-data', {}, { preserveScroll: true, onFinish: () => setSeeding(false) });
+                                }}
+                            >
+                                ✨ {seeding ? t('Loading Sample Data…') : t('Load Sample Computer Shop Data')}
+                            </Button>
+                        </div>
+                    )}
                 </Card>
             ) : view === 'board' ? (
                 <div className="grid gap-3 overflow-x-auto pb-2 md:grid-cols-3 xl:grid-cols-5">

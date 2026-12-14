@@ -468,5 +468,14 @@
     "Industries": "කර්මාන්ත",
     "Features": "විශේෂාංග",
     "Pricing": "මිල ගණන්",
-    "Contact": "සම්බන්ධ වන්න"
+    "Contact": "සම්බන්ධ වන්න",
+    "Load Sample Data": "නියැදි දත්ත පූරණය කරන්න",
+    "Load Sample Computer Shop Data": "පරිගණක සාප්පු නියැදි දත්ත පූරණය කරන්න",
+    "Load Sample Demo Data": "ආදර්ශන නියැදි දත්ත පූරණය කරන්න",
+    "Retail": "සිල්ලර මිල",
+    "Wholesale": "තොග මිල",
+    "Exact": "නිවැරදි මුදල",
+    "Disc / Unit": "වට්ටම් / ඒකක",
+    "Hide options": "විකල්ප සඟවන්න",
+    "Hardware Billing Cart": "දෘඪාංග බිල්පත් කරත්තය"
 }

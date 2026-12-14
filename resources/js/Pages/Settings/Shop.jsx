@@ -1,10 +1,12 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 
 export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqlite' }) {
     const { t } = useT();
     const { auth, locales } = usePage().props;
+    const [seeding, setSeeding] = useState(false);
     const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
     const form = useForm({
         name: settings.name,
@@ -142,6 +144,16 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                             )}
                             <Button variant="secondary" href="/settings/audit-log">
                                 🛡 {t('Owner Audit Trail')}
+                            </Button>
+                            <Button
+                                variant="secondary"
+                                disabled={seeding}
+                                onClick={() => {
+                                    setSeeding(true);
+                                    router.post('/settings/sample-data', {}, { preserveScroll: true, onFinish: () => setSeeding(false) });
+                                }}
+                            >
+                                ✨ {seeding ? t('Loading…') : t('Load Sample Demo Data')}
                             </Button>
                         </div>
                     </div>

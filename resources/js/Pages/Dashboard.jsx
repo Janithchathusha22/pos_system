@@ -1,10 +1,10 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, PageHeader } from '../Components/ui';
 import { useT } from '../lib/i18n';
 import { money, num } from '../lib/util';
 
-export default function Dashboard({ stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps }) {
+export default function Dashboard({ productCount = 1, stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps }) {
     const { t } = useT();
     const { tenant, auth } = usePage().props;
     const isPharmacy = tenant?.features?.includes('pharmacy');
@@ -14,6 +14,12 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
     const currency = tenant?.currency;
 
     const [expiryTab, setExpiryTab] = useState('expired');
+    const [seeding, setSeeding] = useState(false);
+
+    const loadSamples = () => {
+        setSeeding(true);
+        router.post('/settings/sample-data', {}, { preserveScroll: true, onFinish: () => setSeeding(false) });
+    };
 
     const tiles = isPharmacy
         ? [
@@ -65,6 +71,23 @@ export default function Dashboard({ stats, last7, topProducts, lowStock, expirin
                     </Button>
                 }
             />
+
+            {isOwner && productCount === 0 && (
+                <div className="fade-up mb-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-brand-500/30 bg-gradient-to-r from-[#041d3d] via-[#062852] to-[#0a4a42] p-5 text-white shadow-lg">
+                    <div className="max-w-xl">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                            ✨ {t('Quick Start')}
+                        </div>
+                        <h2 className="mt-1.5 text-lg font-extrabold">{t('Your shop catalog is empty right now')}</h2>
+                        <p className="mt-0.5 text-xs text-blue-100/85">
+                            {t('Populate realistic Sri Lankan sample products, serials/batches, customers, repairs, expenses, and sales in 1 click so you can test every feature immediately.')}
+                        </p>
+                    </div>
+                    <Button variant="accent" size="lg" onClick={loadSamples} disabled={seeding}>
+                        {seeding ? t('Loading Sample Data…') : `✨ ${t('Load Sample Data')}`}
+                    </Button>
+                </div>
+            )}
 
             <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {tiles.map((tile, i) => (

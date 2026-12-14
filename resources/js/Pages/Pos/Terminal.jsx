@@ -7,6 +7,7 @@ import { Badge, Button, Field, Input, Modal, Select } from '../../Components/ui'
 import AppLayout from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 import { loadCatalog, pendingCount, queueSale, syncPendingSales } from '../../lib/offline';
+import { getIndustryTheme } from '../../lib/industryTheme';
 import { api, firstError, money, num, parseWeighedBarcode, round2, uuid } from '../../lib/util';
 import { buildSaleWhatsAppUrl } from '../../lib/whatsapp';
 
@@ -134,14 +135,17 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     const has = (feature) => features.includes(feature);
     const isPharmacy = has('pharmacy');
     const isComputer = has('computer');
+    const hasWholesale = has('wholesale_price');
     const showWarranty = isComputer || has('serials');
+    const theme = getIndustryTheme(tenant?.industry);
     const isManager = Boolean(auth?.user?.is_manager);
     const currency = tenant?.currency ?? 'LKR';
     const catalogKey = `${tenant?.id ?? 0}:${branch?.id ?? 0}`;
 
     const [catalog, setCatalog] = useState({ products: [], categories: [], customers: [], doctors: [] });
     const [catalogState, setCatalogState] = useState('loading');
-    const [viewMode, setViewMode] = useState(() => storage('pos-view-mode', isPharmacy ? 'grid' : 'grid'));
+    const [viewMode, setViewMode] = useState(() => storage('pos-view-mode', 'grid'));
+    const [priceTier, setPriceTier] = useState('retail'); // 'retail' | 'wholesale'
     const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
     const [pending, setPending] = useState(0);
     const [search, setSearch] = useState('');
@@ -354,6 +358,11 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             };
         }
 
+        const useWholesale = hasWholesale && priceTier === 'wholesale' && !unit && !variant && Number(product.wholesale_price) > 0;
+        const resolvedPrice = useWholesale
+            ? Number(product.wholesale_price)
+            : (unit?.sell_price ?? variant?.sell_price ?? product.sell_price);
+
         return {
             key: uuid(),
             product_id: product.id,
@@ -363,9 +372,9 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             sold_unit_type: null,
             name: variant ? Object.fromEntries(Object.entries(product.name).map(([k, v]) => [k, v ? `${v} (${variant.label})` : v])) : product.name,
             unit_name: unit?.name ?? product.base_unit,
-            list_price: unit?.sell_price ?? variant?.sell_price ?? product.sell_price,
-            price: unit?.sell_price ?? variant?.sell_price ?? product.sell_price,
-            price_overridden: false,
+            list_price: resolvedPrice,
+            price: resolvedPrice,
+            price_overridden: useWholesale,
             quantity,
             discount: 0,
             serials,
@@ -701,33 +710,58 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                             ref={searchRef}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder={
-                                isPharmacy
-                                    ? t('Search Brand, Generic name, Rack, or Scan Barcode — F2')
-                                    : t('Scan barcode or search (EN / සිං / தமி) — F2')
-                            }
+                            placeholder={t(theme.searchPlaceholder)}
                             className="h-12 text-base"
                             aria-label={t('Search')}
                         />
                     </form>
-                    {isPharmacy && (
-                        <div className="inline-flex h-12 items-center rounded-lg border border-line bg-paper p-1" role="group" aria-label="View mode">
-                            <button
-                                type="button"
-                                onClick={() => toggleViewMode('grid')}
-                                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'grid' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
-                            >
-                                {t('Cards')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => toggleViewMode('table')}
-                                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'table' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
-                            >
-                                {t('Fast List')}
-                            </button>
+                    {hasWholesale && (
+                        <div className="inline-flex h-12 items-center rounded-xl border border-line bg-paper p-1" role="group" aria-label="Price tier">
+                            {['retail', 'wholesale'].map((tier) => (
+                                <button
+                                    key={tier}
+                                    type="button"
+                                    onClick={() => {
+                                        setPriceTier(tier);
+                                        setCart((current) =>
+                                            current.map((line) => {
+                                                const prod = productsById.get(line.product_id);
+                                                if (!prod || line.unit_id || line.variant_id || !(Number(prod.wholesale_price) > 0)) return line;
+                                                const nextPrice = tier === 'wholesale' ? Number(prod.wholesale_price) : Number(prod.sell_price);
+                                                return {
+                                                    ...line,
+                                                    list_price: nextPrice,
+                                                    price: nextPrice,
+                                                    price_overridden: tier === 'wholesale',
+                                                };
+                                            }),
+                                        );
+                                    }}
+                                    className={`rounded-lg px-2.5 py-1.5 text-xs font-bold capitalize transition ${
+                                        priceTier === tier ? 'bg-slate-900 text-white shadow-xs' : 'text-ink-soft hover:text-ink'
+                                    }`}
+                                >
+                                    {t(tier === 'retail' ? 'Retail' : 'Wholesale')}
+                                </button>
+                            ))}
                         </div>
                     )}
+                    <div className="inline-flex h-12 items-center rounded-xl border border-line bg-paper p-1" role="group" aria-label="View mode">
+                        <button
+                            type="button"
+                            onClick={() => toggleViewMode('grid')}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'grid' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                        >
+                            {t('Cards')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => toggleViewMode('table')}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${viewMode === 'table' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                        >
+                            {t('Fast List')}
+                        </button>
+                    </div>
                     <StatusPill online={online} pending={pending} catalogState={catalogState} t={t} onSync={runSync} />
                 </div>
 
@@ -751,7 +785,71 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                     </div>
                 )}
 
-                {isPharmacy && viewMode === 'table' ? (
+                {viewMode === 'table' && !isPharmacy ? (
+                    <div className="flex-1 overflow-y-auto bg-surface">
+                        <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10 border-b border-line bg-paper text-left text-xs uppercase text-ink-soft">
+                                <tr>
+                                    <th className="px-3 py-2">{t('Product / SKU')}</th>
+                                    <th className="px-2 py-2">{t('Specs')}</th>
+                                    <th className="px-2 py-2">{t('Stock')}</th>
+                                    <th className="px-2 py-2 text-right">{hasWholesale && priceTier === 'wholesale' ? t('Wholesale') : t('Price')}</th>
+                                    <th className="px-3 py-2 text-right" />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                                {visibleProducts.map((product) => {
+                                    const outOfStock = product.track_stock && product.stock <= 0;
+                                    const displayPrice =
+                                        hasWholesale && priceTier === 'wholesale' && Number(product.wholesale_price) > 0
+                                            ? Number(product.wholesale_price)
+                                            : Number(product.sell_price);
+                                    return (
+                                        <tr
+                                            key={product.id}
+                                            onClick={() => selectProduct(product)}
+                                            className={`cursor-pointer hover:bg-brand-50/50 ${outOfStock ? 'bg-danger-50/20' : ''}`}
+                                        >
+                                            <td className="px-3 py-2">
+                                                <div className="font-semibold text-ink">{tr(product.name)}</div>
+                                                <div className="font-mono text-[11px] text-ink-soft">
+                                                    {product.sku || product.barcode || '—'}
+                                                </div>
+                                            </td>
+                                            <td className="px-2 py-2 text-xs">
+                                                <div className="flex flex-wrap gap-1">
+                                                    {Number(product.warranty_months) > 0 && <Badge tone="info">🛡 {product.warranty_months}M</Badge>}
+                                                    {product.meta?.pc_slot && <Badge tone="violet">{String(product.meta.pc_slot).toUpperCase()}</Badge>}
+                                                    {product.type === 'serial' && <Badge tone="neutral">S/N ({(product.serials ?? []).length})</Badge>}
+                                                    {product.type === 'variant' && <Badge tone="neutral">{(product.variants ?? []).length} var</Badge>}
+                                                    {product.type === 'weighed' && <Badge tone="warn">{product.base_unit}</Badge>}
+                                                    {product.send_to_kitchen && <Badge tone="warn">KOT</Badge>}
+                                                </div>
+                                            </td>
+                                            <td className="tabular px-2 py-2 text-xs">
+                                                {product.track_stock ? (
+                                                    <span className={outOfStock ? 'font-bold text-danger-600' : 'font-semibold'}>
+                                                        {outOfStock ? t('Out of stock') : `${num(product.stock, 2)} ${product.base_unit}`}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-ink-soft">{t('Service')}</span>
+                                                )}
+                                            </td>
+                                            <td className="tabular px-2 py-2 text-right font-bold text-brand-700">
+                                                {money(displayPrice, currency)}
+                                            </td>
+                                            <td className="px-3 py-2 text-right">
+                                                <span className="inline-flex rounded-full bg-brand-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                                    + {t('Add')}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : isPharmacy && viewMode === 'table' ? (
                     <div className="flex-1 overflow-y-auto bg-surface">
                         <table className="w-full text-sm">
                             <thead className="sticky top-0 z-10 border-b border-line bg-paper text-left text-xs uppercase text-ink-soft">
@@ -852,7 +950,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                                 {product.generic_name} {product.dosage_form ? `· ${product.dosage_form}` : ''}
                                             </div>
                                         )}
-                                        {showWarranty && (Number(product.warranty_months) > 0 || product.meta?.pc_slot) && (
+                                        {showWarranty && (Number(product.warranty_months) > 0 || product.meta?.pc_slot || product.type === 'serial') && (
                                             <div className="mt-1.5 flex flex-wrap gap-1">
                                                 {Number(product.warranty_months) > 0 && (
                                                     <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 ring-1 ring-sky-500/20">
@@ -865,7 +963,28 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                                     </span>
                                                 )}
                                                 {product.type === 'serial' && (
-                                                    <span className="rounded-full bg-paper px-1.5 py-0.5 text-[9.5px] font-bold text-ink-soft ring-1 ring-line">S/N</span>
+                                                    <span className="rounded-full bg-paper px-1.5 py-0.5 text-[9.5px] font-bold text-ink-soft ring-1 ring-line">
+                                                        S/N {(product.serials ?? []).length}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+                                        {!isPharmacy && !showWarranty && (product.type === 'variant' || product.type === 'weighed' || product.send_to_kitchen) && (
+                                            <div className="mt-1.5 flex flex-wrap gap-1">
+                                                {product.type === 'variant' && (
+                                                    <span className="rounded-full bg-fuchsia-50 px-1.5 py-0.5 text-[9.5px] font-bold text-fuchsia-700 ring-1 ring-fuchsia-500/20">
+                                                        {(product.variants ?? []).length} {t('options')}
+                                                    </span>
+                                                )}
+                                                {product.type === 'weighed' && (
+                                                    <span className="rounded-full bg-lime-50 px-1.5 py-0.5 text-[9.5px] font-bold text-lime-700 ring-1 ring-lime-500/20">
+                                                        ⚖ {product.base_unit}
+                                                    </span>
+                                                )}
+                                                {product.send_to_kitchen && (
+                                                    <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 ring-1 ring-amber-500/20">
+                                                        🔥 KOT
+                                                    </span>
                                                 )}
                                             </div>
                                         )}
@@ -874,7 +993,11 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                     <div className="mt-2 space-y-1">
                                         <div className="flex items-end justify-between gap-1">
                                             <span className="tabular text-sm font-bold text-brand-700">
-                                                {num(product.sell_price)}
+                                                {num(
+                                                    hasWholesale && priceTier === 'wholesale' && Number(product.wholesale_price) > 0
+                                                        ? product.wholesale_price
+                                                        : product.sell_price,
+                                                )}
                                                 <span className="text-[11px] font-normal text-ink-soft">/{product.base_unit_name || product.base_unit}</span>
                                             </span>
                                             {product.rack_location && (
@@ -923,6 +1046,17 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         })}
                     </div>
                 )}
+
+                {/* Bottom Cashier Keyboard Shortcut Bar */}
+                <div className="hidden items-center justify-between border-t border-line bg-surface/90 px-4 py-1.5 text-[11px] text-ink-soft sm:flex">
+                    <div className="flex items-center gap-3">
+                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F2</kbd> {t('Search')}</span>
+                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F4</kbd> {t('Hold')}</span>
+                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F8</kbd> {t('Pay')}</span>
+                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> {t('Close')}</span>
+                    </div>
+                    <span className="font-semibold text-ink">{theme.icon} {t(theme.label)}</span>
+                </div>
             </section>
 
             {/* ---------------- right: cart ---------------- */}
@@ -947,7 +1081,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         </div>
                     ) : (
                         <div className="flex-1 font-semibold">
-                            {isPharmacy ? t('Dispensing Cart') : t('Current sale')}
+                            <span>{theme.icon} {t(theme.cartTitle)}</span>
                             {cartNeedsRx && (
                                 <button
                                     type="button"
@@ -1002,7 +1136,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                 <ul className="flex-1 divide-y divide-line overflow-y-auto">
                     {cart.length === 0 && (
                         <li className="p-8 text-center text-sm text-ink-soft">
-                            {isPharmacy ? t('Scan or tap a medicine to start billing.') : t('Scan or tap a product to start.')}
+                            {t(theme.emptyCart)}
                         </li>
                     )}
                     {lines.map((line) => {
@@ -1126,16 +1260,56 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                     </div>
                                 )}
 
+                                {/* Fast 1-Tap Stepper for Cashiers (All non-pharmacy / non-serial items) */}
+                                {(!isPharmacy || product?.type !== 'batch') && product?.type !== 'serial' && (
+                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                        <div className="inline-flex items-center">
+                                            <button
+                                                type="button"
+                                                className="h-7 w-7 rounded-l-lg border border-line bg-paper text-sm font-bold hover:bg-brand-50"
+                                                onClick={() => {
+                                                    const nextQty = round2(Number(line.quantity) - 1);
+                                                    if (nextQty <= 0) removeLine(line.key);
+                                                    else updateLine(line.key, { quantity: nextQty });
+                                                }}
+                                            >
+                                                −
+                                            </button>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="any"
+                                                value={line.quantity}
+                                                onChange={(e) => updateLine(line.key, { quantity: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)) })}
+                                                className="tabular h-7 w-14 border-y border-line bg-white text-center text-xs font-bold"
+                                            />
+                                            <button
+                                                type="button"
+                                                className="h-7 w-7 rounded-r-lg border border-line bg-paper text-sm font-bold hover:bg-brand-50"
+                                                onClick={() => updateLine(line.key, { quantity: round2(Number(line.quantity || 0) + 1) })}
+                                            >
+                                                +
+                                            </button>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveKey(active ? null : line.key)}
+                                            className="rounded-lg border border-line bg-paper/70 px-2.5 py-1 text-[11px] font-semibold text-ink-soft hover:border-brand-500 hover:text-brand-700"
+                                        >
+                                            {active ? t('Hide options') : t('Disc / Unit')}
+                                        </button>
+                                    </div>
+                                )}
+
                                 {active && (!isPharmacy || product?.type !== 'batch') && (
                                     <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                                        <Field label={t('Quantity')}>
+                                        <Field label={t('Unit Price')}>
                                             <Input
                                                 type="number"
                                                 step="any"
                                                 min="0"
-                                                disabled={product?.type === 'serial'}
-                                                value={line.quantity}
-                                                onChange={(e) => updateLine(line.key, { quantity: e.target.value === '' ? '' : Number(e.target.value) })}
+                                                value={line.price}
+                                                onChange={(e) => updateLine(line.key, { price: e.target.value, price_overridden: true })}
                                                 className="h-8"
                                             />
                                         </Field>
@@ -1881,10 +2055,26 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
     const paid = round2(tenders.reduce((sum, tender) => sum + Number(tender.amount || 0), 0));
     const remaining = round2(total - paid);
     const methods = PAYMENT_METHODS.filter((m) => m !== 'credit' || creditEnabled);
-    const labels = { cash: t('Cash'), card: t('Card'), qr: t('QR'), bank: t('Bank'), credit: t('Credit') };
-    const quickCash = [...new Set([total, Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000, 5000])]
+    const methodMeta = {
+        cash: { label: t('Cash'), icon: '💵' },
+        card: { label: t('Card'), icon: '💳' },
+        qr: { label: t('QR'), icon: '📱' },
+        bank: { label: t('Bank'), icon: '🏦' },
+        credit: { label: t('Credit'), icon: '📒' },
+    };
+    const quickCash = [
+        ...new Set([
+            total,
+            Math.ceil(total / 100) * 100,
+            Math.ceil(total / 500) * 500,
+            Math.ceil(total / 1000) * 1000,
+            2000,
+            5000,
+            10000,
+        ]),
+    ]
         .filter((amount) => amount >= total)
-        .slice(0, 4);
+        .slice(0, 6);
 
     const setTender = (index, changes) => setTenders((current) => current.map((tender, i) => (i === index ? { ...tender, ...changes } : tender)));
 
@@ -1896,21 +2086,53 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
 
     return (
         <Modal open title={t('Payment')} onClose={onClose}>
-            <div className="mb-4 text-center">
-                <div className="text-sm text-ink-soft">{t('Amount due')}</div>
-                <div className="tabular text-3xl font-bold">{money(total, currency)}</div>
+            <div className="mb-4 rounded-2xl bg-paper p-3 text-center">
+                <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('Amount due')}</div>
+                <div className="tabular mt-0.5 text-3xl font-black text-ink">{money(total, currency)}</div>
             </div>
+
+            {/* 1-Tap Tactile Payment Method Selector */}
+            {tenders.length === 1 && (
+                <div className="mb-3 grid grid-cols-5 gap-1.5">
+                    {methods.map((m) => {
+                        const active = tenders[0]?.method === m;
+                        return (
+                            <button
+                                key={m}
+                                type="button"
+                                onClick={() => setTender(0, { method: m, amount: total })}
+                                className={`flex flex-col items-center justify-center rounded-xl border py-2 text-[11px] font-bold transition ${
+                                    active
+                                        ? 'border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-500/20'
+                                        : 'border-line bg-surface text-ink-soft hover:bg-paper'
+                                }`}
+                            >
+                                <span className="text-base">{methodMeta[m].icon}</span>
+                                <span>{methodMeta[m].label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             {tenders.map((tender, index) => (
                 <div key={index} className="mb-2 flex gap-2">
                     <Select value={tender.method} onChange={(e) => setTender(index, { method: e.target.value })} className="w-28">
                         {methods.map((method) => (
                             <option key={method} value={method}>
-                                {labels[method]}
+                                {methodMeta[method].label}
                             </option>
                         ))}
                     </Select>
-                    <Input type="number" min="0" step="any" className="tabular flex-1 text-right" value={tender.amount} onChange={(e) => setTender(index, { amount: e.target.value })} autoFocus={index === 0} />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="tabular flex-1 text-right text-base font-bold"
+                        value={tender.amount}
+                        onChange={(e) => setTender(index, { amount: e.target.value })}
+                        autoFocus={index === 0}
+                    />
                     {tenders.length > 1 && (
                         <Button variant="ghost" onClick={() => setTenders((current) => current.filter((_, i) => i !== index))} aria-label={t('Remove')}>
                             ✕
@@ -1919,10 +2141,10 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
                 </div>
             ))}
 
-            <div className="mb-3 flex flex-wrap gap-2">
-                {quickCash.map((amount) => (
-                    <Button key={amount} size="sm" variant="secondary" onClick={() => setTenders([{ method: 'cash', amount, reference: '' }])}>
-                        {num(amount)}
+            <div className="mb-3 flex flex-wrap gap-1.5">
+                {quickCash.map((amount, idx) => (
+                    <Button key={amount} size="sm" variant={idx === 0 ? 'primary' : 'secondary'} onClick={() => setTenders([{ method: 'cash', amount, reference: '' }])}>
+                        {idx === 0 ? `${t('Exact')} (${num(amount)})` : num(amount)}
                     </Button>
                 ))}
                 <Button size="sm" variant="ghost" onClick={() => setTenders((current) => [...current, { method: 'card', amount: Math.max(0, remaining), reference: '' }])}>
@@ -1932,9 +2154,9 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
 
             {tenders.some((tender) => tender.method === 'credit') && !customer && <p className="mb-2 text-sm text-danger-600">{t('Select a customer for credit sales.')}</p>}
 
-            <div className="tabular flex justify-between rounded-lg bg-paper px-3 py-2 text-sm">
+            <div className="tabular flex justify-between rounded-xl bg-paper px-3.5 py-2.5 text-sm">
                 <span>{remaining > 0 ? t('Remaining') : t('Change')}</span>
-                <span className={`font-semibold ${remaining > 0 ? 'text-danger-600' : 'text-brand-700'}`}>{money(Math.abs(remaining), currency)}</span>
+                <span className={`font-extrabold ${remaining > 0 ? 'text-danger-600' : 'text-brand-700'}`}>{money(Math.abs(remaining), currency)}</span>
             </div>
 
             <Button variant="accent" size="lg" className="mt-4 w-full" disabled={busy || remaining > 0.001} onClick={submit}>

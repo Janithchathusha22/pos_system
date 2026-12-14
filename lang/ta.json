@@ -468,5 +468,14 @@
     "Industries": "தொழில்கள்",
     "Features": "அம்சங்கள்",
     "Pricing": "விலைகள்",
-    "Contact": "தொடர்புக்கு"
+    "Contact": "தொடர்புக்கு",
+    "Load Sample Data": "மாதிரி தரவை ஏற்று",
+    "Load Sample Computer Shop Data": "கணினி கடை மாதிரி தரவை ஏற்று",
+    "Load Sample Demo Data": "டெமோ மாதிரி தரவை ஏற்று",
+    "Retail": "சில்லறை விலை",
+    "Wholesale": "மொத்த விலை",
+    "Exact": "சரியான தொகை",
+    "Disc / Unit": "தள்ளுபடி / அலகு",
+    "Hide options": "விருப்பங்களை மறை",
+    "Hardware Billing Cart": "வன்பொருள் பில்லிங் கூடை"
 }

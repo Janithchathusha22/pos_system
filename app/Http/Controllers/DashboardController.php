@@ -173,6 +173,7 @@ class DashboardController extends Controller
         }
 
         return Inertia::render('Dashboard', [
+            'productCount' => Product::where('is_active', true)->count(),
             'stats' => [
                 'revenue' => round($revenue, 2),
                 'sales_count' => (clone $today)->count(),

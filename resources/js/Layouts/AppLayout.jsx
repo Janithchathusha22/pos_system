@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
+import { getIndustryTheme } from '../lib/industryTheme';
 
 export function LanguageSwitcher({ compact = false }) {
     const { locale, locales } = usePage().props;
@@ -271,6 +272,7 @@ export default function AppLayout({ children, fullBleed = false }) {
         );
     };
 
+    const industryTheme = getIndustryTheme(tenant?.industry);
     const industryLabel = tenant?.industry === 'computer' ? t('Computer Shop') : t(tenant?.industry ?? '');
     const firstName = auth?.user?.name?.split(' ')[0] ?? '';
 
@@ -281,17 +283,17 @@ export default function AppLayout({ children, fullBleed = false }) {
             >
                 <div className="border-b border-line/70 px-4 py-4">
                     <div className="flex items-center gap-2.5">
-                        <span className="flex size-8 items-center justify-center rounded-xl bg-[#062852] text-xs font-black tracking-tighter text-amber-400 shadow-xs">
-                            AX
+                        <span className={`flex size-9 items-center justify-center rounded-xl bg-gradient-to-br ${industryTheme.gradient} text-sm shadow-sm`}>
+                            {industryTheme.icon}
                         </span>
                         <div className="min-w-0">
-                            <div className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-600">ALTRIX POS</div>
-                            <div className="truncate text-sm font-bold text-ink">{tenant?.name}</div>
+                            <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-600">ALTRIX POS</div>
+                            <div className="truncate text-sm font-extrabold text-ink">{tenant?.name}</div>
                         </div>
                     </div>
                     {industryLabel && (
-                        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#f3f6f5] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-ink-soft">
-                            <span className="size-1.5 rounded-full bg-brand-500" />
+                        <div className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ring-1 ring-inset ${industryTheme.pill}`}>
+                            <span className={`size-1.5 rounded-full ${industryTheme.dot}`} />
                             {industryLabel}
                         </div>
                     )}
@@ -313,7 +315,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                                 href={item.href}
                                 className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
                                     active
-                                        ? 'bg-brand-50 font-semibold text-brand-700 shadow-[inset_0_0_0_1px_rgba(19,128,111,0.12)]'
+                                        ? `${industryTheme.activeNav} font-bold`
                                         : 'text-ink-soft hover:bg-[#f3f6f5] hover:text-ink'
                                 }`}
                             >
@@ -369,19 +371,36 @@ export default function AppLayout({ children, fullBleed = false }) {
                     {path !== '/pos' && (
                         <Link
                             href="/pos"
-                            className="hidden items-center gap-1.5 rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100 sm:inline-flex"
+                            className={`hidden items-center gap-1.5 rounded-full bg-gradient-to-r ${industryTheme.gradient} px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-110 sm:inline-flex`}
                         >
                             <span>⚡</span>
                             <span>{t('POS Terminal')}</span>
                         </Link>
                     )}
 
+                    {/* Industry Quick Shortcuts for Cashiers */}
+                    <div className="hidden items-center gap-1.5 xl:flex">
+                        {industryTheme.shortcuts
+                            .filter((sc) => path !== sc.href)
+                            .slice(0, 3)
+                            .map((sc) => (
+                                <Link
+                                    key={sc.href}
+                                    href={sc.href}
+                                    className="inline-flex items-center gap-1 rounded-full border border-line bg-paper/70 px-3 py-1 text-xs font-semibold text-ink-soft transition hover:border-brand-500/40 hover:bg-white hover:text-ink"
+                                >
+                                    <span>{sc.icon}</span>
+                                    <span>{t(sc.label)}</span>
+                                </Link>
+                            ))}
+                    </div>
+
                     <div className="ml-auto flex items-center gap-3">
                         <LanguageSwitcher />
 
                         {/* Clean SaaS Profile Greeting Pill */}
                         <div className="hidden items-center gap-2.5 border-l border-line pl-3 sm:flex">
-                            <div className="flex size-8 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white shadow-xs">
+                            <div className={`flex size-8 items-center justify-center rounded-full bg-gradient-to-br ${industryTheme.gradient} text-xs font-bold text-white shadow-xs`}>
                                 {initialsOf(auth?.user?.name)}
                             </div>
                             <div className="leading-tight">

@@ -27,6 +27,7 @@ use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\BranchController;
+use App\Http\Controllers\Settings\SampleDataController;
 use App\Http\Controllers\Settings\ShopController;
 use App\Http\Controllers\Settings\UserController;
 use App\Http\Controllers\TranslationController;
@@ -165,5 +166,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store')->middleware('role:owner');
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index')->middleware('role:owner');
         Route::get('/backup', [BackupController::class, 'download'])->name('backup.download')->middleware('role:owner');
+        Route::post('/sample-data', [SampleDataController::class, 'store'])->name('sample-data.store')->middleware('role:owner');
     });
 });
