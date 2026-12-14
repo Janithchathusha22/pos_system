@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Computer;
 
+use App\Http\Controllers\Computer\Concerns\EnsuresComputerTables;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Product;
@@ -18,8 +19,11 @@ use Inertia\Response;
 
 class WarrantyController extends Controller
 {
+    use EnsuresComputerTables;
+
     public function index(Request $request): Response
     {
+        $this->ensureComputerTables();
         $user = $request->user();
         $branchId = $user->branch_id;
         $tenantBranchIds = Branch::where('tenant_id', $user->tenant_id)->pluck('id');
@@ -119,6 +123,7 @@ class WarrantyController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->ensureComputerTables();
         $user = $request->user();
         $tenantId = $user->tenant_id;
         $tenantBranchIds = Branch::where('tenant_id', $tenantId)->pluck('id');

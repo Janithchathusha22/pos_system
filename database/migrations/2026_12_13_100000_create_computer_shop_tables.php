@@ -8,7 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('pc_build_quotes', function (Blueprint $table) {
+        if (! Schema::hasTable('pc_build_quotes')) {
+            Schema::create('pc_build_quotes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->constrained()->cascadeOnDelete();
@@ -32,9 +33,11 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['tenant_id', 'branch_id', 'created_at']);
-        });
+            });
+        }
 
-        Schema::create('repair_jobs', function (Blueprint $table) {
+        if (! Schema::hasTable('repair_jobs')) {
+            Schema::create('repair_jobs', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->constrained()->cascadeOnDelete();
@@ -59,9 +62,11 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['tenant_id', 'branch_id', 'status']);
-        });
+            });
+        }
 
-        Schema::create('warranty_claims', function (Blueprint $table) {
+        if (! Schema::hasTable('warranty_claims')) {
+            Schema::create('warranty_claims', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->foreignId('branch_id')->constrained()->cascadeOnDelete();
@@ -86,7 +91,8 @@ return new class extends Migration
 
             $table->index(['tenant_id', 'serial_number']);
             $table->index(['tenant_id', 'branch_id', 'status']);
-        });
+            });
+        }
     }
 
     public function down(): void

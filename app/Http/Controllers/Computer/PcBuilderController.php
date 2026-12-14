@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Computer;
 
+use App\Http\Controllers\Computer\Concerns\EnsuresComputerTables;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\PcBuildQuote;
@@ -18,8 +19,11 @@ use Inertia\Response;
 
 class PcBuilderController extends Controller
 {
+    use EnsuresComputerTables;
+
     public function index(Request $request): Response
     {
+        $this->ensureComputerTables();
         $user = $request->user();
         $branchId = $user->branch_id;
 
@@ -67,6 +71,7 @@ class PcBuilderController extends Controller
 
     public function store(Request $request, PcCompatibilityService $compatibility): RedirectResponse
     {
+        $this->ensureComputerTables();
         $user = $request->user();
         $tenantId = $user->tenant_id;
 

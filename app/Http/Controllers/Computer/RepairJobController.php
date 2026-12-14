@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Computer;
 
+use App\Http\Controllers\Computer\Concerns\EnsuresComputerTables;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\RepairJob;
@@ -14,8 +15,11 @@ use Inertia\Response;
 
 class RepairJobController extends Controller
 {
+    use EnsuresComputerTables;
+
     public function index(Request $request): Response
     {
+        $this->ensureComputerTables();
         $branchId = $request->user()->branch_id;
         $status = $request->string('status')->toString();
         $search = trim($request->string('search')->toString());
@@ -63,6 +67,7 @@ class RepairJobController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->ensureComputerTables();
         $user = $request->user();
         $tenantId = $user->tenant_id;
 
