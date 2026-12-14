@@ -8,6 +8,7 @@ use App\Models\ProductBatch;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
+use App\Services\AuditLogger;
 use App\Services\Inventory\StockService;
 use App\Services\Pharmacy\UnitConversionService;
 use Illuminate\Http\RedirectResponse;
@@ -194,6 +195,16 @@ class StockController extends Controller
             ]);
         });
 
+        AuditLogger::record(
+            'stock.serials_added',
+            "Bulk added ".count($cleanSerials)." serials to {$product->translated('name')}",
+            ['count' => count($cleanSerials), 'cost_price' => $costPrice],
+            'info',
+            'product',
+            $product->id,
+            $user,
+        );
+
         return back()->with('success', __(':count serial number(s) added to stock.', ['count' => count($cleanSerials)]));
     }
 
@@ -205,7 +216,18 @@ class StockController extends Controller
             'note' => ['required', 'string', 'max:160'],
         ]);
 
-        $stock->adjust($request->user()->branch_id, Product::findOrFail($data['product_id']), null, (float) $data['quantity'], 'ADJUST', ['note' => $data['note']]);
+        $product = Product::findOrFail($data['product_id']);
+        $stock->adjust($request->user()->branch_id, $product, null, (float) $data['quantity'], 'ADJUST', ['note' => $data['note']]);
+
+        AuditLogger::record(
+            'stock.adjusted',
+            "{$product->translated('name')}: ".((float) $data['quantity'] > 0 ? '+' : '')."{$data['quantity']} ({$data['note']})",
+            ['product_id' => $product->id, 'delta' => (float) $data['quantity'], 'reason' => $data['note']],
+            'warn',
+            'product',
+            $product->id,
+            $request->user(),
+        );
 
         return back()->with('success', __('Stock adjusted.'));
     }

@@ -2,7 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 
-export default function ShopSettings({ settings, featureLabels }) {
+export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqlite' }) {
     const { t } = useT();
     const { auth, locales } = usePage().props;
     const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
@@ -115,6 +115,38 @@ export default function ShopSettings({ settings, featureLabels }) {
                     <p className="text-sm text-ink-soft">{t('Only the owner can change shop settings.')}</p>
                 )}
             </form>
+
+            {isOwner && (
+                <Card title={t('Data Backup & Security (Owner Only)')} className="mt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="max-w-xl text-sm text-ink-soft">
+                            <p className="font-semibold text-ink">{t('1-Click Shop Database Backup')}</p>
+                            <p className="mt-0.5 text-xs">
+                                {t('Download a complete timestamped backup of your products, batches, serial numbers, sales, customers, expenses, repairs, and audit logs.')}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <a
+                                href="/settings/backup?format=json"
+                                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-brand-500 to-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
+                            >
+                                ⬇ {t('Download Shop Backup (JSON)')}
+                            </a>
+                            {dbDriver === 'sqlite' && (
+                                <a
+                                    href="/settings/backup?format=sqlite"
+                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
+                                >
+                                    💾 {t('SQLite DB Snapshot')}
+                                </a>
+                            )}
+                            <Button variant="secondary" href="/settings/audit-log">
+                                🛡 {t('Owner Audit Trail')}
+                            </Button>
+                        </div>
+                    </div>
+                </Card>
+            )}
         </>
     );
 }

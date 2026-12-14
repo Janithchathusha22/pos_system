@@ -121,7 +121,7 @@ function NavIcon({ name, active }) {
     }
 }
 
-function navigation(t, features, isManager) {
+function navigation(t, features, isManager, isOwner) {
     const has = (feature) => features.includes(feature);
     const isPharmacy = has('pharmacy');
     const isComputer = has('computer');
@@ -152,6 +152,7 @@ function navigation(t, features, isManager) {
 
             isManager && { section: t('Settings') },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
+            isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
         ].filter(Boolean);
     }
@@ -184,6 +185,7 @@ function navigation(t, features, isManager) {
 
             isManager && { section: t('Settings') },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
+            isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
         ].filter(Boolean);
     }
@@ -208,6 +210,7 @@ function navigation(t, features, isManager) {
         isManager && { label: t('Profit Margin'), href: '/reports/profit-margin', match: '/reports/profit-margin', icon: 'chart' },
         isManager && { section: t('Settings') },
         isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
+        isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
         isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
     ].filter(Boolean);
 }
@@ -227,7 +230,7 @@ export default function AppLayout({ children, fullBleed = false }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [toast, setToast] = useState(null);
-    const items = navigation(t, tenant?.features ?? [], auth?.user?.is_manager);
+    const items = navigation(t, tenant?.features ?? [], auth?.user?.is_manager, auth?.user?.is_owner);
     const path = url.split('?')[0];
 
     useEffect(() => {

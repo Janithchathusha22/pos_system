@@ -5,6 +5,7 @@ namespace App\Services\Pos;
 use App\Events\SaleVoided;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,6 +41,16 @@ class SaleVoidService
             ]);
 
             SaleVoided::dispatch($sale->load('items', 'payments'));
+
+            AuditLogger::record(
+                'sale.voided',
+                "Voided invoice {$sale->invoice_no} (Total: {$sale->total}) — Reason: {$reason}",
+                ['invoice_no' => $sale->invoice_no, 'total' => (float) $sale->total, 'approved_by' => $approver->name, 'reason' => $reason],
+                'danger',
+                'sale',
+                $sale->id,
+                $requestedBy,
+            );
 
             return $sale;
         });

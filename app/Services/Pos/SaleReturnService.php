@@ -13,6 +13,7 @@ use App\Models\SaleReturnItem;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\Inventory\StockService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -257,6 +258,16 @@ class SaleReturnService
                     $shift->increment('cash_out', $refundTotal);
                 }
             }
+
+            AuditLogger::record(
+                'sale.returned',
+                "Return {$returnNo} on {$sale->invoice_no} — Refund {$refundTotal} ({$refundMethod})",
+                ['return_no' => $returnNo, 'invoice_no' => $sale->invoice_no, 'refund' => $refundTotal, 'method' => $refundMethod, 'restock' => $restock],
+                'warn',
+                'sale',
+                $sale->id,
+                $user,
+            );
 
             return $saleReturn->load('items.product', 'user', 'approver');
         });

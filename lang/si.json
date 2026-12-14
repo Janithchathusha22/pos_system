@@ -458,5 +458,15 @@
     "Barcode Stickers": "බාර්කෝඩ් ස්ටිකර්",
     "Barcode & Price Tag Sticker Generator": "බාර්කෝඩ් සහ මිල ලේබල් ස්ටිකර් සාදනය",
     "Print Stickers": "ස්ටිකර් මුද්‍රණය කරන්න",
-    "Export Excel (CSV)": "Excel (CSV) බාගන්න"
+    "Export Excel (CSV)": "Excel (CSV) බාගන්න",
+    "Owner Audit Trail": "හිමිකරු විගණන වාර්තාව",
+    "Staff Activity & Owner Audit Trail": "කාර්ය මණ්ඩල ක්‍රියාකාරකම් සහ විගණන වාර්තාව",
+    "Data Backup & Security (Owner Only)": "දත්ත උපස්ථ සහ ආරක්ෂාව (හිමිකරු පමණි)",
+    "Download Shop Backup (JSON)": "සාප්පු උපස්ථය බාගන්න (JSON)",
+    "Start Free Trial": "නොමිලේ අරඹන්න",
+    "Open Dashboard": "උපකරණ පුවරුවට යන්න",
+    "Industries": "කර්මාන්ත",
+    "Features": "විශේෂාංග",
+    "Pricing": "මිල ගණන්",
+    "Contact": "සම්බන්ධ වන්න"
 }

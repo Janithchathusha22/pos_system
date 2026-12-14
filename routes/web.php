@@ -24,13 +24,16 @@ use App\Http\Controllers\Pos\ShiftController;
 use App\Http\Controllers\Pos\TerminalController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Settings\AuditLogController;
+use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\BranchController;
 use App\Http\Controllers\Settings\ShopController;
 use App\Http\Controllers\Settings\UserController;
 use App\Http\Controllers\TranslationController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
-Route::redirect('/', '/dashboard');
+Route::get('/', fn () => Inertia::render('Landing'))->name('home');
 Route::get('/api/translations/{locale}', TranslationController::class)->name('translations');
 Route::post('/locale', [PreferenceController::class, 'locale'])->name('locale.update');
 
@@ -160,5 +163,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store')->middleware('role:owner');
+        Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index')->middleware('role:owner');
+        Route::get('/backup', [BackupController::class, 'download'])->name('backup.download')->middleware('role:owner');
     });
 });

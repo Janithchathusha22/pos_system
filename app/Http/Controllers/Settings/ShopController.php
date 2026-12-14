@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,7 @@ class ShopController extends Controller
             'settings' => $request->user()->tenant,
             'featureLabels' => config('industries.features'),
             'industries' => array_keys(config('industries.presets')),
+            'dbDriver' => config('database.default'),
         ]);
     }
 
@@ -45,6 +47,16 @@ class ShopController extends Controller
         ]);
 
         $request->user()->tenant->update($data);
+
+        AuditLogger::record(
+            'shop.settings_updated',
+            "Updated shop settings (VAT: {$data['vat_rate']}%, SSCL: {$data['sscl_rate']}%, SC: {$data['service_charge_rate']}%)",
+            ['vat_rate' => $data['vat_rate'], 'sscl_rate' => $data['sscl_rate'], 'receipt_width' => $data['receipt_width']],
+            'info',
+            'tenant',
+            $request->user()->tenant_id,
+            $request->user(),
+        );
 
         return back()->with('success', __('Settings saved.'));
     }

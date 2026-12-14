@@ -458,5 +458,15 @@
     "Barcode Stickers": "பார்கோடு ஸ்டிக்கர்கள்",
     "Barcode & Price Tag Sticker Generator": "பார்கோடு & விலை ஸ்டிக்கர் உருவாக்கி",
     "Print Stickers": "ஸ்டிக்கர்களை அச்சிடு",
-    "Export Excel (CSV)": "Excel (CSV) பதிவிறக்கு"
+    "Export Excel (CSV)": "Excel (CSV) பதிவிறக்கு",
+    "Owner Audit Trail": "உரிமையாளர் தணிக்கைப் பதிவேடு",
+    "Staff Activity & Owner Audit Trail": "பணியாளர் செயல்பாடு & தணிக்கைப் பதிவேடு",
+    "Data Backup & Security (Owner Only)": "தரவு காப்பு & பாதுகாப்பு (உரிமையாளர் மட்டும்)",
+    "Download Shop Backup (JSON)": "கடை காப்புப்பிரதியை பதிவிறக்கு (JSON)",
+    "Start Free Trial": "இலவச சோதனையைத் தொடங்கு",
+    "Open Dashboard": "முகப்புக்குச் செல்",
+    "Industries": "தொழில்கள்",
+    "Features": "அம்சங்கள்",
+    "Pricing": "விலைகள்",
+    "Contact": "தொடர்புக்கு"
 }

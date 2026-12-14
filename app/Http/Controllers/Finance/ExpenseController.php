@@ -7,6 +7,7 @@ use App\Models\CashShift;
 use App\Models\Expense;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -144,7 +145,7 @@ class ExpenseController extends Controller
                 }
             }
 
-            Expense::create([
+            $expense = Expense::create([
                 'tenant_id' => $user->tenant_id,
                 'branch_id' => $user->branch_id,
                 'user_id' => $user->id,
@@ -157,6 +158,16 @@ class ExpenseController extends Controller
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
+
+            AuditLogger::record(
+                'expense.recorded',
+                "Recorded expense: {$expense->title} ({$expense->category}) — {$expense->amount}",
+                ['category' => $expense->category, 'amount' => (float) $expense->amount, 'method' => $expense->payment_method],
+                'info',
+                'expense',
+                $expense->id,
+                $user,
+            );
         });
 
         return back()->with('success', __('Expense recorded.'));
@@ -175,7 +186,12 @@ class ExpenseController extends Controller
                 }
             }
 
+            $summary = "Deleted expense: {$expense->title} ({$expense->amount})";
+            $id = $expense->id;
+            $amount = (float) $expense->amount;
             $expense->delete();
+
+            AuditLogger::record('expense.deleted', $summary, ['amount' => $amount], 'danger', 'expense', $id);
         });
 
         return back()->with('success', __('Expense deleted.'));

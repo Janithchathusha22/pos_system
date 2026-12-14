@@ -7,6 +7,7 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockLevel;
+use App\Services\AuditLogger;
 use App\Services\Inventory\StockService;
 use App\Services\Pharmacy\UnitConversionService;
 use Illuminate\Http\RedirectResponse;
@@ -103,10 +104,34 @@ class ProductController extends Controller
 
     public function update(ProductRequest $request, Product $product): RedirectResponse
     {
+        $oldCost = (float) $product->cost_price;
+        $oldSell = (float) $product->sell_price;
+
         DB::transaction(function () use ($request, $product) {
             $product->update($request->productAttributes());
             $this->syncChildren($product, $request);
         });
+
+        $newCost = (float) $product->cost_price;
+        $newSell = (float) $product->sell_price;
+
+        if (abs($oldSell - $newSell) > 0.001 || abs($oldCost - $newCost) > 0.001) {
+            AuditLogger::record(
+                'product.price_changed',
+                "{$product->translated('name')}: Sell {$oldSell} → {$newSell}, Cost {$oldCost} → {$newCost}",
+                [
+                    'sku' => $product->sku,
+                    'old_sell' => $oldSell,
+                    'new_sell' => $newSell,
+                    'old_cost' => $oldCost,
+                    'new_cost' => $newCost,
+                ],
+                'warn',
+                'product',
+                $product->id,
+                $request->user(),
+            );
+        }
 
         return redirect()->route('inventory.products.index')->with('success', __('Product saved.'));
     }
@@ -114,8 +139,20 @@ class ProductController extends Controller
     public function destroy(Product $product): RedirectResponse
     {
         $hasHistory = DB::table('sale_items')->where('product_id', $product->id)->exists();
+        $name = $product->translated('name');
+        $sku = $product->sku;
+        $id = $product->id;
 
         $hasHistory ? $product->update(['is_active' => false]) : $product->delete();
+
+        AuditLogger::record(
+            'product.deleted',
+            $hasHistory ? "Deactivated product {$name} ({$sku})" : "Deleted product {$name} ({$sku})",
+            ['sku' => $sku, 'deactivated' => $hasHistory],
+            'danger',
+            'product',
+            $id,
+        );
 
         return back()->with('success', $hasHistory ? __('Product has sales history and was deactivated.') : __('Product deleted.'));
     }

@@ -14,6 +14,7 @@ use App\Models\RestaurantTable;
 use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\Pharmacy\ControlledDrugAuditService;
 use App\Services\Pharmacy\FefoBatchService;
 use App\Services\Pharmacy\UnitConversionService;
@@ -151,6 +152,19 @@ class CheckoutService
 
             if ($hasControlled) {
                 $this->controlledAudit->recordForSale($sale, $prescription, $user);
+            }
+
+            $totalDiscount = round((float) $sale->discount + (float) $sale->items->sum('discount'), 2);
+            if ($totalDiscount > 0.01) {
+                AuditLogger::record(
+                    'sale.discount_granted',
+                    "Discount of {$totalDiscount} granted on {$sale->invoice_no} (Total: {$sale->total})",
+                    ['invoice_no' => $sale->invoice_no, 'discount' => $totalDiscount, 'sale_total' => (float) $sale->total],
+                    'warn',
+                    'sale',
+                    $sale->id,
+                    $user,
+                );
             }
 
             return $sale;
