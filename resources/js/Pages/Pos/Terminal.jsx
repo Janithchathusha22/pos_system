@@ -176,6 +176,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
     const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
     const [customerModalOpen, setCustomerModalOpen] = useState(false);
+    const [customerSearch, setCustomerSearch] = useState('');
     const [quickCust, setQuickCust] = useState({ name: '', phone: '', credit_limit: '' });
     const [quickCustBusy, setQuickCustBusy] = useState(false);
     const [screenLocked, setScreenLocked] = useState(false);
@@ -1458,41 +1459,46 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             </section>
 
             {/* ---------------- right: cart ---------------- */}
-            <section className="flex max-h-[60vh] w-full flex-col bg-surface lg:max-h-none lg:w-[460px]">
-                <div className="flex items-center gap-2 border-b border-line p-3">
+            <section className="flex max-h-[60vh] w-full flex-col bg-surface lg:max-h-none lg:w-[390px] lg:shrink-0 xl:w-[430px]">
+                <div className="border-b border-line p-3">
                     {table ? (
-                        <div className="flex-1 font-semibold">
-                            {t('Table')} {table.name} <span className="text-sm font-normal text-ink-soft">· {table.zone}</span>
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="truncate text-sm font-bold text-ink">
+                                {t('Table')} {table.name} <span className="text-xs font-normal text-ink-soft">· {table.zone}</span>
+                            </div>
                         </div>
                     ) : has('kitchen') || has('tables') ? (
-                        <div className="flex flex-1 gap-1">
+                        <div className="flex gap-1">
                             {['takeaway', 'delivery', 'retail'].map((type) => (
                                 <button
                                     key={type}
                                     type="button"
                                     onClick={() => setOrderType(type)}
-                                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${orderType === type ? 'bg-ink text-white' : 'bg-paper text-ink-soft'}`}
+                                    className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${orderType === type ? 'bg-ink text-white' : 'bg-paper text-ink-soft'}`}
                                 >
                                     {t(type === 'retail' ? 'Counter' : type === 'takeaway' ? 'Takeaway' : 'Delivery')}
                                 </button>
                             ))}
                         </div>
                     ) : (
-                        <div className="flex-1 font-semibold">
-                            <span>{theme.icon} {t(theme.cartTitle)}</span>
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5 text-sm font-extrabold tracking-tight text-ink">
+                                <span className="shrink-0">{theme.icon}</span>
+                                <span className="truncate">{t(theme.cartTitle)}</span>
+                            </div>
                             {cartNeedsRx && (
                                 <button
                                     type="button"
                                     onClick={() => setRxModalOpen(true)}
-                                    className="ml-2 rounded-md bg-saffron-100 px-2 py-0.5 text-xs font-bold text-saffron-700 hover:bg-saffron-500/30"
+                                    className="shrink-0 rounded-md bg-saffron-100 px-2 py-0.5 text-xs font-bold text-saffron-700 hover:bg-saffron-500/30"
                                 >
-                                    {rxData.slmc_no || rxData.doctor_name_manual ? `Rx ✓ (${rxData.slmc_no || 'Doc'})` : '+ Rx Details'}
+                                    {rxData.slmc_no || rxData.doctor_name_manual ? `Rx ✓ (${rxData.slmc_no || 'Doc'})` : '+ Rx'}
                                 </button>
                             )}
                         </div>
                     )}
-                    <div className="flex items-center gap-1.5">
-                        <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 w-40 text-xs" aria-label={t('Patient')}>
+                    <div className="mt-2 flex items-center gap-1.5">
+                        <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 min-w-0 flex-1 text-xs" aria-label={t('Patient')}>
                             <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
                             {catalog.customers.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -1502,9 +1508,12 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         </Select>
                         <button
                             type="button"
-                            onClick={() => setCustomerModalOpen(true)}
+                            onClick={() => {
+                                setCustomerSearch('');
+                                setCustomerModalOpen(true);
+                            }}
                             title={t('Select / Quick-Add Customer (F3)')}
-                            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-line bg-paper px-2 text-xs font-bold text-ink hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700"
+                            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-line bg-paper px-2.5 text-xs font-bold text-ink hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700"
                         >
                             <span>+</span>
                             <kbd className="rounded bg-white px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F3</kbd>
@@ -1820,7 +1829,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                                         setCartDiscount(e.target.value);
                                         setDiscountPin('');
                                     }}
-                                    className="h-7 w-24 rounded-md border border-line px-2 text-right text-sm"
+                                    className="tabular h-8 w-28 rounded-lg border border-line bg-white px-2.5 text-right text-sm font-semibold outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                                     placeholder="0"
                                     aria-label={t('Discount')}
                                 />
@@ -1845,21 +1854,25 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         <span className="tabular text-2xl font-bold">{money(totals.total, currency)}</span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-3 gap-2">
-                        <Button variant="secondary" size="sm" onClick={holdCart} disabled={!cart.length} title="F8">
-                            {t('Hold')} <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F8</kbd>
+                    <div className="mt-3 grid grid-cols-3 gap-1.5">
+                        <Button variant="secondary" size="sm" className="whitespace-nowrap px-1.5 text-xs" onClick={holdCart} disabled={!cart.length} title="F8">
+                            <span>{t('Hold')}</span>
+                            <kbd className="rounded bg-white/80 px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F8</kbd>
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={() => setPicker({ type: 'held' })} title="F9">
-                            {t('Recall')} <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F9</kbd>
-                            {held.length > 0 && <Badge tone="warn" className="ml-1">{held.length}</Badge>}
+                        <Button variant="secondary" size="sm" className="whitespace-nowrap px-1.5 text-xs" onClick={() => setPicker({ type: 'held' })} title="F9">
+                            <span>{t('Recall')}</span>
+                            <kbd className="rounded bg-white/80 px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F9</kbd>
+                            {held.length > 0 && <Badge tone="warn">{held.length}</Badge>}
                         </Button>
                         {table ? (
-                            <Button variant="secondary" size="sm" onClick={sendKot} disabled={!cart.length} title="F9">
-                                KOT <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F9</kbd>
+                            <Button variant="secondary" size="sm" className="whitespace-nowrap px-1.5 text-xs" onClick={sendKot} disabled={!cart.length} title="F9">
+                                <span>KOT</span>
+                                <kbd className="rounded bg-white/80 px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F9</kbd>
                             </Button>
                         ) : (
-                            <Button variant="ghost" size="sm" onClick={() => setClearConfirmOpen(true)} disabled={!cart.length} title="Alt + C">
-                                {t('Clear')} <kbd className="ml-1 rounded bg-paper px-1 font-mono text-[10px] ring-1 ring-line">Alt+C</kbd>
+                            <Button variant="ghost" size="sm" className="whitespace-nowrap border border-line/70 px-1.5 text-xs" onClick={() => setClearConfirmOpen(true)} disabled={!cart.length} title="Alt + C">
+                                <span>{t('Clear')}</span>
+                                <kbd className="rounded bg-paper px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">Alt+C</kbd>
                             </Button>
                         )}
                     </div>
@@ -1881,19 +1894,22 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         </Button>
                     )}
 
-                    <div className="mt-2 grid grid-cols-12 gap-2">
+                    <div className="mt-2 space-y-2">
                         <Button
                             variant="secondary"
-                            size="lg"
-                            className="col-span-5 border-brand-500/35 bg-brand-50 px-2 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
+                            size="sm"
+                            className="h-9 w-full whitespace-nowrap border-brand-500/35 bg-brand-50 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
                             disabled={!cart.length}
                             onClick={quickCashPay}
                             title="F10 — Instant Exact Cash"
                         >
-                            💵 {t('Quick Cash')} <kbd className="ml-1 rounded bg-white px-1 font-mono text-[10px] ring-1 ring-brand-500/30">F10</kbd>
+                            <span>💵 {t('Quick Cash')}</span>
+                            <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-brand-500/30">F10</kbd>
                         </Button>
-                        <Button variant="accent" size="lg" className="col-span-7 text-base" disabled={!cart.length} onClick={initiatePayment} title="F12">
-                            {t('Pay')} [F12] · {money(totals.total, currency)}
+                        <Button variant="accent" size="lg" className="h-12 w-full whitespace-nowrap px-4 text-base font-extrabold" disabled={!cart.length} onClick={initiatePayment} title="F12">
+                            <span>{t('Pay')}</span>
+                            <kbd className="rounded bg-white/60 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink">F12</kbd>
+                            <span className="tabular">· {money(totals.total, currency)}</span>
                         </Button>
                     </div>
                 </div>
@@ -1979,30 +1995,60 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             {customerModalOpen && (
                 <Modal open title={`${t('Select / Quick-Add Customer')} (F3)`} onClose={() => setCustomerModalOpen(false)}>
                     <div className="space-y-4">
-                        <Field label={t('Select Existing Customer')}>
-                            <Select
-                                value={customerId}
-                                onChange={(e) => {
-                                    setCustomerId(e.target.value);
-                                    setCustomerModalOpen(false);
-                                    focusSearch();
-                                }}
-                            >
-                                <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
-                                {catalog.customers.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name} {c.phone ? `· ${c.phone}` : ''} {Number(c.balance) > 0 ? `(Due ${num(c.balance)})` : ''}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
+                        <div className="space-y-2">
+                            <Field label={t('Search & Select Customer')}>
+                                <Input
+                                    autoFocus
+                                    value={customerSearch}
+                                    onChange={(e) => setCustomerSearch(e.target.value)}
+                                    placeholder={t('Type customer name or phone...')}
+                                />
+                            </Field>
+                            <div className="max-h-40 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCustomerId('');
+                                        setCustomerModalOpen(false);
+                                        focusSearch();
+                                    }}
+                                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-brand-50/60 ${customerId === '' ? 'bg-brand-50 font-bold text-brand-700' : 'text-ink'}`}
+                                >
+                                    <span>{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</span>
+                                    {customerId === '' && <span>✓</span>}
+                                </button>
+                                {catalog.customers
+                                    .filter((c) => {
+                                        const q = customerSearch.trim().toLowerCase();
+                                        if (!q) return true;
+                                        return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
+                                    })
+                                    .slice(0, 20)
+                                    .map((c) => (
+                                        <button
+                                            key={c.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setCustomerId(String(c.id));
+                                                setCustomerModalOpen(false);
+                                                focusSearch();
+                                            }}
+                                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-brand-50/60 ${String(customerId) === String(c.id) ? 'bg-brand-50 font-bold text-brand-700' : 'text-ink'}`}
+                                        >
+                                            <span className="truncate">
+                                                <b>{c.name}</b> {c.phone ? `· ${c.phone}` : ''}
+                                            </span>
+                                            {Number(c.balance) > 0 && <span className="shrink-0 font-semibold text-saffron-700">Due {num(c.balance)}</span>}
+                                        </button>
+                                    ))}
+                            </div>
+                        </div>
 
                         <form onSubmit={submitQuickCustomer} className="space-y-3 rounded-xl border border-line bg-paper/50 p-3.5">
                             <div className="text-xs font-extrabold uppercase tracking-wider text-ink-soft">{t('Or Quick-Add New Customer')}</div>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 <Field label={t('Customer Name')}>
                                     <Input
-                                        autoFocus
                                         required
                                         value={quickCust.name}
                                         onChange={(e) => setQuickCust({ ...quickCust, name: e.target.value })}
