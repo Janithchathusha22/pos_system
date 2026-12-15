@@ -4,7 +4,7 @@ import { Button, Field, Input } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 
-const INDUSTRY_ORDER = ['computer', 'pharmacy', 'vehicle', 'agriculture', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
+const INDUSTRY_ORDER = ['computer', 'pharmacy', 'gym', 'vehicle', 'agriculture', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
 
 const INDUSTRY_META = {
     computer: {
@@ -128,6 +128,17 @@ const INDUSTRY_META = {
         placeholder: 'e.g. Lanka Auto Parts & Rent-a-Car',
         defaultTitle: 'LANKA AUTO & RENT-A-CAR',
     },
+    gym: {
+        badge: 'Fitness & IoT',
+        gradient: 'from-rose-600 to-orange-600',
+        softBg: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+        activeCard: 'border-rose-600 bg-gradient-to-br from-rose-50/85 via-white to-orange-50/50 ring-2 ring-rose-600/25 shadow-[0_14px_34px_-14px_rgba(225,29,72,0.35)]',
+        dot: 'bg-rose-600',
+        tagline: 'Members, WhatsApp payment reminders, workout schedules & IoT fingerprint login.',
+        highlights: ['Members & Payment Alerts', 'Workout Schedules', 'IoT Fingerprint & Portal'],
+        placeholder: 'e.g. Iron Pulse Fitness & Gym',
+        defaultTitle: 'IRON PULSE FITNESS & GYM',
+    },
 };
 
 function IndustryIcon({ type, active }) {
@@ -198,6 +209,12 @@ function IndustryIcon({ type, active }) {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 17h14M4 13l2-5a2 2 0 0 1 1.9-1.3h8.2A2 2 0 0 1 18 8l2 5v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z" />
                     <circle cx="7.5" cy="13.5" r="1" fill="currentColor" />
                     <circle cx="16.5" cy="13.5" r="1" fill="currentColor" />
+                </svg>
+            );
+        case 'gym':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 7v10m11-10v10M3.5 9v6m17-6v6M6.5 12h11" />
                 </svg>
             );
         default:
@@ -328,6 +345,22 @@ function LiveIndustryReceiptBody({ industry, locale }) {
                     </div>
                     <div className="mt-1.5 rounded-lg bg-sky-50 px-2 py-1 font-sans text-[10px] font-bold text-sky-700 ring-1 ring-sky-600/20">
                         🚗 Rental Contract RNT-00012 · 24M Battery Warranty
+                    </div>
+                </div>
+            );
+        case 'gym':
+            return (
+                <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between font-bold">
+                        <span>Monthly Gym Membership (GYM-00014)</span>
+                        <span className="tabular">5,500.00</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>Whey Isolate Scoop + Water</span>
+                        <span className="tabular">950.00</span>
+                    </div>
+                    <div className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 font-sans text-[10px] font-bold text-rose-700 ring-1 ring-rose-600/20">
+                        🏋️ Fingerprint FP-101 Active · Valid 30 Days
                     </div>
                 </div>
             );
@@ -568,11 +601,13 @@ export default function Register({ industries, featureLabels }) {
                                         const label =
                                             key === 'computer'
                                                 ? t('Computer Shop')
-                                                : key === 'agriculture'
-                                                  ? t('Agriculture Shop')
-                                                  : key === 'vehicle'
-                                                    ? t('Vehicle Shop & Rental')
-                                                    : t(key);
+                                                : key === 'gym'
+                                                  ? t('Gym & Fitness')
+                                                  : key === 'agriculture'
+                                                    ? t('Agriculture Shop')
+                                                    : key === 'vehicle'
+                                                      ? t('Vehicle Shop & Rental')
+                                                      : t(key);
 
                                         return (
                                             <button

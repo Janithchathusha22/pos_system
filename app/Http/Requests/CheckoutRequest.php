@@ -62,6 +62,7 @@ class CheckoutRequest extends FormRequest
             $prefix.'pc_build_quote_id' => ['nullable', 'integer'],
             $prefix.'repair_job_id' => ['nullable', 'integer'],
             $prefix.'vehicle_rental_id' => ['nullable', 'integer'],
+            $prefix.'gym_member_id' => ['nullable', 'integer'],
             $prefix.'service_charge' => ['nullable', 'boolean'],
             $prefix.'offline_ref' => ['nullable', 'string', 'max:64'],
             $prefix.'created_at' => ['nullable', 'date'],

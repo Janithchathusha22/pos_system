@@ -6,6 +6,10 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Doctor;
 use App\Models\Expense;
+use App\Models\GymAttendance;
+use App\Models\GymIotDevice;
+use App\Models\GymMember;
+use App\Models\GymSchedule;
 use App\Models\PcBuildQuote;
 use App\Models\Product;
 use App\Models\RepairJob;
@@ -589,6 +593,14 @@ class SampleDataSeederService
                 ['sku' => 'ACC-DASH', 'type' => 'standard', 'unit' => 'pcs', 'cost' => 9200, 'price' => 13500, 'wholesale' => 11900, 'warranty' => 12, 'stock' => 15, 'cat' => 3, 'name' => ['en' => 'Full HD Dual Dashcam 1080p', 'si' => 'වාහන ඩෑෂ් කැමරාව 1080p', 'ta' => 'வாகன டேஷ்கேம் 1080p']],
                 ['sku' => 'SRV-RENT', 'type' => 'service', 'cost' => 0, 'price' => 9500, 'cat' => 4, 'name' => ['en' => 'Vehicle Rental / Service Charge', 'si' => 'වාහන කුලී / සේවා ගාස්තුව', 'ta' => 'வாகன வாடகை / சேவை கட்டணம்']],
             ],
+            'gym' => [
+                ['sku' => 'GYM-MEM', 'type' => 'service', 'cost' => 0, 'price' => 5500, 'cat' => 0, 'name' => ['en' => 'Gym Membership Renewal / Plan', 'si' => 'ජිම් සාමාජිකත්ව ගාස්තුව', 'ta' => 'ஜிம் உறுப்பினர் கட்டணம்']],
+                ['sku' => 'GYM-DAY', 'type' => 'service', 'cost' => 0, 'price' => 1000, 'cat' => 0, 'name' => ['en' => 'Single Day Gym Pass', 'si' => 'දින 1 ජිම් පාස්', 'ta' => 'ஒரு நாள் ஜிம் பாஸ்']],
+                ['sku' => 'SUP-WHEY', 'type' => 'standard', 'unit' => 'tub', 'cost' => 24500, 'price' => 29500, 'stock' => 12, 'cat' => 1, 'name' => ['en' => 'Gold Standard Whey Protein 2lb', 'si' => 'වේ ප්‍රෝටීන් 2lb', 'ta' => 'வே புரோட்டீன் 2lb']],
+                ['sku' => 'SUP-CREA', 'type' => 'standard', 'unit' => 'tub', 'cost' => 6500, 'price' => 8500, 'stock' => 20, 'cat' => 1, 'name' => ['en' => 'Creatine Monohydrate 300g', 'si' => 'ක්‍රියේටීන් 300g', 'ta' => 'கிரியேட்டின் 300g']],
+                ['sku' => 'GEAR-GLV', 'type' => 'standard', 'unit' => 'pair', 'cost' => 1400, 'price' => 2200, 'stock' => 25, 'cat' => 3, 'name' => ['en' => 'Leather Gym Lifting Gloves', 'si' => 'ව්‍යායාම අත්වැසුම්', 'ta' => 'ஜிம் கையுறைகள்']],
+                ['sku' => 'DRK-WTR', 'type' => 'standard', 'unit' => 'btl', 'cost' => 90, 'price' => 150, 'stock' => 100, 'cat' => 4, 'name' => ['en' => 'Chilled Mineral Water 1L', 'si' => 'සිසිල් ජලය 1L', 'ta' => 'குளிர்ந்த நீர் 1L']],
+            ],
         ];
 
         $rows = $presets[$industry] ?? [
@@ -727,6 +739,135 @@ class SampleDataSeederService
             }
 
             $stats['extras'] += 4;
+        }
+
+        if ($industry === 'gym' && Schema::hasTable('gym_members') && GymMember::where('branch_id', $branchId)->count() === 0) {
+            $m1 = GymMember::create([
+                'branch_id' => $branchId,
+                'member_code' => 'GYM-00001',
+                'full_name' => 'Kavinda Perera',
+                'phone' => '0771234567',
+                'gender' => 'male',
+                'blood_group' => 'O+',
+                'height_cm' => 176,
+                'weight_kg' => 74,
+                'plan_name' => 'Monthly',
+                'plan_fee' => 5500,
+                'plan_days' => 30,
+                'join_date' => now()->subDays(10)->toDateString(),
+                'membership_start' => now()->subDays(10)->toDateString(),
+                'membership_expiry' => now()->addDays(20)->toDateString(),
+                'next_payment_due' => now()->addDays(20)->toDateString(),
+                'status' => 'active',
+                'biometric_template_id' => 'FP-101',
+                'rfid_card_uid' => 'RFID-1001',
+                'portal_pin' => '1234',
+                'last_check_in_at' => now()->subHours(2),
+            ]);
+
+            $m2 = GymMember::create([
+                'branch_id' => $branchId,
+                'member_code' => 'GYM-00002',
+                'full_name' => 'Nethmi Fernando',
+                'phone' => '0719876543',
+                'gender' => 'female',
+                'blood_group' => 'A+',
+                'height_cm' => 163,
+                'weight_kg' => 56,
+                'plan_name' => 'Quarterly (3 Months)',
+                'plan_fee' => 14500,
+                'plan_days' => 90,
+                'join_date' => now()->subDays(87)->toDateString(),
+                'membership_start' => now()->subDays(87)->toDateString(),
+                'membership_expiry' => now()->addDays(3)->toDateString(),
+                'next_payment_due' => now()->addDays(3)->toDateString(),
+                'status' => 'active',
+                'biometric_template_id' => 'FP-102',
+                'rfid_card_uid' => 'RFID-1002',
+                'portal_pin' => '1234',
+            ]);
+
+            GymMember::create([
+                'branch_id' => $branchId,
+                'member_code' => 'GYM-00003',
+                'full_name' => 'Tharindu Bandara',
+                'phone' => '0765544332',
+                'gender' => 'male',
+                'blood_group' => 'B+',
+                'height_cm' => 172,
+                'weight_kg' => 81,
+                'plan_name' => 'Monthly',
+                'plan_fee' => 5500,
+                'plan_days' => 30,
+                'join_date' => now()->subDays(35)->toDateString(),
+                'membership_start' => now()->subDays(35)->toDateString(),
+                'membership_expiry' => now()->subDays(5)->toDateString(),
+                'next_payment_due' => now()->subDays(5)->toDateString(),
+                'status' => 'expired',
+                'biometric_template_id' => 'FP-103',
+                'portal_pin' => '1234',
+            ]);
+
+            if (Schema::hasTable('gym_schedules')) {
+                GymSchedule::create([
+                    'branch_id' => $branchId,
+                    'gym_member_id' => $m1->id,
+                    'title' => 'Push / Pull / Legs — Strength Split',
+                    'schedule_type' => 'workout_plan',
+                    'trainer_name' => 'Coach Chamara',
+                    'day_of_week' => 'monday',
+                    'start_time' => '06:30',
+                    'end_time' => '07:45',
+                    'exercises_json' => ['Flat Bench Press — 4 × 10', 'Incline Dumbbell Press — 3 × 12', 'Overhead Shoulder Press — 3 × 10', 'Tricep Rope Pushdown — 3 × 15'],
+                ]);
+                GymSchedule::create([
+                    'branch_id' => $branchId,
+                    'title' => 'Morning HIIT & Fat Burn Class',
+                    'schedule_type' => 'group_class',
+                    'trainer_name' => 'Coach Dilshan',
+                    'day_of_week' => 'daily',
+                    'start_time' => '07:00',
+                    'end_time' => '07:45',
+                    'exercises_json' => ['Warmup Mobility 5m', 'Kettlebell Swings — 4 × 15', 'Battle Ropes — 4 × 30s', 'Core Plank Circuit — 3 × 60s'],
+                ]);
+                GymSchedule::create([
+                    'branch_id' => $branchId,
+                    'gym_member_id' => $m2->id,
+                    'title' => 'Toning & Core Personal Training',
+                    'schedule_type' => 'personal_training',
+                    'trainer_name' => 'Coach Anushka',
+                    'day_of_week' => 'wednesday',
+                    'start_time' => '17:30',
+                    'end_time' => '18:30',
+                    'exercises_json' => ['Goblet Squats — 4 × 12', 'Romanian Deadlifts — 3 × 12', 'Cable Lat Pulldown — 3 × 12'],
+                ]);
+            }
+
+            if (Schema::hasTable('gym_iot_devices')) {
+                $dev = GymIotDevice::create([
+                    'branch_id' => $branchId,
+                    'name' => 'Main Door ZKTeco Fingerprint',
+                    'device_type' => 'fingerprint',
+                    'device_uid' => "ZK-GYM-{$branchId}01",
+                    'ip_address' => '192.168.1.201',
+                    'api_token' => 'iot_'.Str::random(48),
+                    'status' => 'online',
+                    'last_ping_at' => now(),
+                ]);
+
+                if (Schema::hasTable('gym_attendances')) {
+                    GymAttendance::create([
+                        'branch_id' => $branchId,
+                        'gym_member_id' => $m1->id,
+                        'gym_iot_device_id' => $dev->id,
+                        'check_in_at' => now()->subHours(2),
+                        'auth_method' => 'fingerprint',
+                        'access_granted' => true,
+                    ]);
+                }
+            }
+
+            $stats['extras'] += 7;
         }
 
         if ($firstProduct !== null) {

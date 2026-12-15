@@ -165,6 +165,22 @@ export const INDUSTRY_THEMES = {
             { label: 'Serials', href: '/inventory/stock', icon: '🛡' },
         ],
     },
+    gym: {
+        label: 'Gym & Fitness',
+        icon: '🏋️',
+        gradient: 'from-rose-600 to-orange-600',
+        pill: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+        activeNav: 'bg-rose-50 text-rose-800 shadow-[inset_0_0_0_1px_rgba(225,29,72,0.2)]',
+        dot: 'bg-rose-600',
+        searchPlaceholder: 'Scan supplement barcode, Day Pass, or search items — F2',
+        cartTitle: 'Gym Counter & Renewal Cart',
+        emptyCart: 'Scan supplements/drinks or load a Member Renewal from Gym Members.',
+        shortcuts: [
+            { label: 'Members & Dues', href: '/gym/members', icon: '🏋️' },
+            { label: 'Schedules', href: '/gym/schedules', icon: '📅' },
+            { label: 'IoT Fingerprint', href: '/gym/iot', icon: '🔐' },
+        ],
+    },
 };
 
 export function getIndustryTheme(industry) {

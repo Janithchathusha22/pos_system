@@ -129,7 +129,7 @@ export function computeTotals(tenant, lines, cartDiscount, applyServiceCharge) {
     return { subtotal, discount: round2(discount), service_charge: serviceCharge, vat, sscl, total: round2(total) };
 }
 
-export default function Terminal({ shift, table, quote = null, repair = null, rental = null, serviceProductId = null }) {
+export default function Terminal({ shift, table, quote = null, repair = null, rental = null, gymMember = null, serviceProductId = null }) {
     const { t, tr, locale } = useT();
     const { tenant, branch, auth, translations } = usePage().props;
     const features = tenant?.features ?? [];
@@ -158,6 +158,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [linkedQuote, setLinkedQuote] = useState(quote);
     const [linkedRepair, setLinkedRepair] = useState(repair);
     const [linkedRental, setLinkedRental] = useState(rental);
+    const [linkedGymMember, setLinkedGymMember] = useState(gymMember);
     const [customerId, setCustomerId] = useState('');
     const [cartDiscount, setCartDiscount] = useState(0);
     const [discountPin, setDiscountPin] = useState('');
@@ -246,7 +247,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     /* ---------------- 1-click load of PC Quote / Repair Job into cart ---------------- */
     const importedRef = useRef(false);
     useEffect(() => {
-        if (importedRef.current || (!quote && !repair && !rental) || catalog.products.length === 0) return;
+        if (importedRef.current || (!quote && !repair && !rental && !gymMember) || catalog.products.length === 0) return;
         importedRef.current = true;
         const byId = new Map(catalog.products.map((p) => [p.id, p]));
         const serviceProduct = serviceProductId ? byId.get(serviceProductId) : null;
@@ -318,9 +319,19 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             if (rental.customer_id) setCustomerId(String(rental.customer_id));
             if (line) notify(t('Vehicle rental :no loaded (advance deducted).', { no: rental.rental_no }), 'ok');
         }
+        if (gymMember) {
+            const line = serviceLine(
+                `Gym Renewal ${gymMember.member_code} · ${gymMember.full_name} (${gymMember.plan_name})`,
+                Number(gymMember.plan_fee || 0),
+            );
+            if (line) next.push(line);
+            else notify(t('Add a "service" type product to bill gym renewals.'));
+            if (gymMember.customer_id) setCustomerId(String(gymMember.customer_id));
+            if (line) notify(t('Gym membership renewal loaded for :code.', { code: gymMember.member_code }), 'ok');
+        }
         if (next.length) setCart((current) => [...current, ...next]);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [catalog.products, quote, repair, rental, serviceProductId]);
+    }, [catalog.products, quote, repair, rental, gymMember, serviceProductId]);
     const customer = useMemo(() => catalog.customers.find((c) => String(c.id) === String(customerId)), [catalog.customers, customerId]);
 
     const visibleProducts = useMemo(() => {
@@ -535,6 +546,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         setLinkedQuote(null);
         setLinkedRepair(null);
         setLinkedRental(null);
+        setLinkedGymMember(null);
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
         focusSearch();
     };
@@ -735,6 +747,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             pc_build_quote_id: linkedQuote?.id ?? null,
             repair_job_id: linkedRepair?.id ?? null,
             vehicle_rental_id: linkedRental?.id ?? null,
+            gym_member_id: linkedGymMember?.id ?? null,
             service_charge: serviceChargeOn,
             locale,
         };
@@ -1499,15 +1512,17 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                     </div>
                 </div>
 
-                {/* Linked PC Quote, Repair Job, or Vehicle Rental Banner */}
-                {(linkedQuote || linkedRepair || linkedRental) && (
+                {/* Linked PC Quote, Repair Job, Vehicle Rental, or Gym Member Renewal Banner */}
+                {(linkedQuote || linkedRepair || linkedRental || linkedGymMember) && (
                     <div className="flex items-center justify-between gap-2 border-b border-brand-500/20 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
                         <span className="truncate">
                             {linkedQuote
                                 ? `🖥 ${t('PC Quote')}: ${linkedQuote.quote_no} (${linkedQuote.build_title})`
                                 : linkedRepair
                                   ? `🔧 ${t('Repair Job')}: ${linkedRepair.job_no} (${linkedRepair.device_brand_model})`
-                                  : `🚗 ${t('Vehicle Rental')}: ${linkedRental.rental_no} (${linkedRental.vehicle_label})`}
+                                  : linkedRental
+                                    ? `🚗 ${t('Vehicle Rental')}: ${linkedRental.rental_no} (${linkedRental.vehicle_label})`
+                                    : `🏋️ ${t('Gym Renewal')}: ${linkedGymMember.member_code} (${linkedGymMember.full_name})`}
                         </span>
                         <button
                             type="button"
@@ -1515,6 +1530,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                                 setLinkedQuote(null);
                                 setLinkedRepair(null);
                                 setLinkedRental(null);
+                                setLinkedGymMember(null);
                             }}
                             className="shrink-0 rounded px-1.5 py-0.5 text-[11px] hover:bg-brand-100"
                             title={t('Unlink')}

@@ -17,6 +17,7 @@ return [
         'computer' => 'Computer Shop Suite (PC Builder, Repair Jobs, Warranty & RMA)',
         'pharmacy' => 'Clinical Pharmacy Suite (Rx, Controlled Drugs, Dosage Labels)',
         'vehicle_rental' => 'Vehicle Fleet & Rental Agreements (Daily/KM billing, Deposits & Returns)',
+        'gym' => 'Gym & Fitness Suite (Members, Payment Reminders, Schedules, IoT Fingerprint)',
         'tables' => 'Restaurant floor map & table orders',
         'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
         'service_charge' => 'Service charge on bills',
@@ -146,6 +147,18 @@ return [
                 ['en' => 'Batteries & Tyres', 'si' => 'බැටරි සහ ටයර්', 'ta' => 'பேட்டரிகள் & டயர்கள்'],
                 ['en' => 'Vehicle Accessories', 'si' => 'වාහන උපාංග', 'ta' => 'வாகன துணைக்கருவிகள்'],
                 ['en' => 'Rentals & Services', 'si' => 'වාහන කුලී සහ සේවා', 'ta' => 'வாகன வாடகை & சேவைகள்'],
+            ],
+        ],
+
+        'gym' => [
+            'features' => ['gym', 'credit_ledger', 'loyalty'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Memberships & Passes', 'si' => 'සාමාජිකත්ව සහ දෛනික පාස්', 'ta' => 'உறுப்பினர் & தினசரி பாஸ்'],
+                ['en' => 'Supplements & Protein', 'si' => 'ප්‍රෝටීන් සහ අතිරේක ආහාර', 'ta' => 'புரோட்டீன் & ஊட்டச்சத்து'],
+                ['en' => 'Personal Training', 'si' => 'පුද්ගලික පුහුණු සේවා', 'ta' => 'தனிப்பட்ட பயிற்சி'],
+                ['en' => 'Gym Gear & Apparel', 'si' => 'ව්‍යායාම උපකරණ සහ ඇඳුම්', 'ta' => 'ஜிம் உபகரணங்கள் & ஆடைகள்'],
+                ['en' => 'Energy Drinks & Water', 'si' => 'ශක්තිජනක පාන සහ ජලය', 'ta' => 'ஆற்றல் பானங்கள் & நீர்'],
             ],
         ],
     ],

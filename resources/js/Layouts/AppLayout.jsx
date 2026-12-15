@@ -196,6 +196,9 @@ function navigation(t, features, isManager, isOwner) {
     return [
         { label: t('Dashboard'), href: '/dashboard', match: '/dashboard', icon: 'dashboard' },
         { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true, icon: 'pos' },
+        has('gym') && { label: t('Gym Members'), href: '/gym/members', match: '/gym/members', icon: 'users' },
+        has('gym') && { label: t('Schedules & Classes'), href: '/gym/schedules', match: '/gym/schedules', icon: 'shift' },
+        has('gym') && { label: t('IoT Fingerprint'), href: '/gym/iot', match: '/gym/iot', icon: 'shield' },
         has('vehicle_rental') && { label: t('Vehicle Rentals'), href: '/vehicle/rentals', match: '/vehicle/rentals', icon: 'truck' },
         has('tables') && { label: t('Tables'), href: '/ops/tables', match: '/ops/tables', icon: 'pc' },
         has('kitchen') && { label: t('Kitchen Display'), href: '/ops/kitchen', match: '/ops/kitchen', icon: 'box' },
@@ -296,7 +299,7 @@ export default function AppLayout({ children, fullBleed = false }) {
     };
 
     const industryTheme = getIndustryTheme(tenant?.industry);
-    const industryLabel = tenant?.industry === 'computer' ? t('Computer Shop') : t(tenant?.industry ?? '');
+    const industryLabel = t(industryTheme.label || tenant?.industry || '');
     const firstName = auth?.user?.name?.split(' ')[0] ?? '';
 
     return (

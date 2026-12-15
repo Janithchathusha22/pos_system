@@ -7,6 +7,10 @@ use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\ExpenseController;
+use App\Http\Controllers\Gym\GymIotController;
+use App\Http\Controllers\Gym\GymMemberController;
+use App\Http\Controllers\Gym\GymPortalController;
+use App\Http\Controllers\Gym\GymScheduleController;
 use App\Http\Controllers\Inventory\BarcodeController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\GrnController;
@@ -47,6 +51,11 @@ Route::middleware('guest')->group(function () {
 // Available to guests and authenticated users switching directly between shop portals (/shop/{tenant}/login).
 Route::get('/shop/{tenant}/login', [LoginController::class, 'create'])->name('shop.login');
 Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
+
+// Public Gym Member Self-Login Portal (/gym/{tenant}/portal).
+Route::get('/gym/{tenant}/portal', [GymPortalController::class, 'show'])->name('gym.portal.show');
+Route::post('/gym/{tenant}/portal/login', [GymPortalController::class, 'login'])->name('gym.portal.login')->middleware('throttle:15,1');
+Route::post('/gym/{tenant}/portal/logout', [GymPortalController::class, 'logout'])->name('gym.portal.logout');
 
 // Available to both guests and authenticated owners (+ Create Shop button).
 Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
@@ -123,6 +132,22 @@ Route::middleware('auth')->group(function () {
         Route::post('/rentals', [VehicleRentalController::class, 'storeRental'])->name('rentals.store');
         Route::post('/rentals/{rental}/return', [VehicleRentalController::class, 'returnRental'])->name('rentals.return');
         Route::post('/rentals/{rental}/cancel', [VehicleRentalController::class, 'cancelRental'])->name('rentals.cancel');
+    });
+
+    /* ---------------- Gym & Fitness Center module ---------------- */
+    Route::prefix('gym')->name('gym.')->middleware('feature:gym')->group(function () {
+        Route::get('/members', [GymMemberController::class, 'index'])->name('members.index');
+        Route::post('/members', [GymMemberController::class, 'store'])->name('members.store');
+        Route::put('/members/{member}', [GymMemberController::class, 'update'])->name('members.update');
+
+        Route::get('/schedules', [GymScheduleController::class, 'index'])->name('schedules.index');
+        Route::post('/schedules', [GymScheduleController::class, 'store'])->name('schedules.store');
+        Route::delete('/schedules/{schedule}', [GymScheduleController::class, 'destroy'])->name('schedules.destroy');
+
+        Route::get('/iot', [GymIotController::class, 'index'])->name('iot.index');
+        Route::post('/iot/devices', [GymIotController::class, 'storeDevice'])->name('iot.devices.store');
+        Route::delete('/iot/devices/{device}', [GymIotController::class, 'destroyDevice'])->name('iot.devices.destroy');
+        Route::post('/iot/simulate', [GymIotController::class, 'simulateCheckin'])->name('iot.simulate');
     });
 
     /* ---------------- Catalog & Inventory module ---------------- */

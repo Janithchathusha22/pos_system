@@ -532,5 +532,16 @@
     "Overdue": "ප්‍රමාදයි",
     "Vehicle Type": "වාහන වර්ගය",
     "Balance Due": "ගෙවීමට ඉතිරි මුදල",
-    "Add First Vehicle": "පළමු වාහනය එක් කරන්න"
+    "Add First Vehicle": "පළමු වාහනය එක් කරන්න",
+    "gym": "ජිම් සහ ශාරීරික සුවතා",
+    "Gym & Fitness": "ජිම් සහ ශාරීරික සුවතා",
+    "Gym Members": "ජිම් සාමාජිකයන්",
+    "Gym Members & Payment Reminders": "ජිම් සාමාජිකයන් සහ ගෙවීම් සිහිකැඳවීම්",
+    "Schedules & Classes": "ව්‍යායාම කාලසටහන්",
+    "IoT Fingerprint": "IoT ඇඟිලි සලකුණු පද්ධතිය",
+    "Renew in POS": "POS හි අලුත් කරන්න",
+    "Remind": "මතක් කරන්න",
+    "Member Login": "සාමාජික පිවිසුම",
+    "Member Portal": "සාමාජික පුවරුව",
+    "Gym Renewal": "ජිම් සාමාජිකත්ව අලුත් කිරීම"
 }

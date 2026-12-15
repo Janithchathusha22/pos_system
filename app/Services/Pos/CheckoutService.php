@@ -6,6 +6,7 @@ use App\Events\SaleCompleted;
 use App\Models\CashShift;
 use App\Models\Customer;
 use App\Models\Doctor;
+use App\Models\GymMember;
 use App\Models\PcBuildQuote;
 use App\Models\Prescription;
 use App\Models\Product;
@@ -160,6 +161,21 @@ class CheckoutService
                     if ($rental->vehicle && $rental->vehicle->status === 'rented') {
                         $rental->vehicle->update(['status' => 'available']);
                     }
+                }
+            }
+
+            if (! empty($payload['gym_member_id']) && Schema::hasTable('gym_members')) {
+                $gymMember = GymMember::whereKey((int) $payload['gym_member_id'])->first();
+                if ($gymMember !== null) {
+                    $baseDate = ($gymMember->membership_expiry && $gymMember->membership_expiry->gte(today()))
+                        ? $gymMember->membership_expiry
+                        : today();
+                    $newExpiry = $baseDate->copy()->addDays(max(1, (int) $gymMember->plan_days ?: 30));
+                    $gymMember->update([
+                        'status' => 'active',
+                        'membership_expiry' => $newExpiry->toDateString(),
+                        'next_payment_due' => $newExpiry->toDateString(),
+                    ]);
                 }
             }
 

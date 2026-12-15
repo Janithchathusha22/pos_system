@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Doctor;
+use App\Models\GymMember;
 use App\Models\PcBuildQuote;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -47,6 +48,10 @@ class TerminalController extends Controller
             ? VehicleRental::with('vehicle:id,registration_no,make_model')->find($request->integer('rental'))
             : null;
 
+        $gymMember = ($request->integer('gym_member') && Schema::hasTable('gym_members'))
+            ? GymMember::find($request->integer('gym_member'))
+            : null;
+
         return Inertia::render('Pos/Terminal', [
             'shift' => $shifts->current($request->user())?->only(['id', 'opened_at', 'opening_float']),
             'table' => $table?->only(['id', 'name', 'zone', 'open_order']),
@@ -56,7 +61,8 @@ class TerminalController extends Controller
                 ...$rental->only(['id', 'rental_no', 'customer_id', 'customer_name', 'rental_days', 'total_amount', 'advance_paid']),
                 'vehicle_label' => trim(($rental->vehicle?->registration_no ?? '').' '.($rental->vehicle?->make_model ?? '')),
             ] : null,
-            'serviceProductId' => ($quote || $repair || $rental)
+            'gymMember' => $gymMember?->only(['id', 'member_code', 'full_name', 'plan_name', 'plan_fee', 'plan_days', 'customer_id']),
+            'serviceProductId' => ($quote || $repair || $rental || $gymMember)
                 ? Product::where('type', 'service')->where('is_active', true)->value('id')
                 : null,
         ]);
