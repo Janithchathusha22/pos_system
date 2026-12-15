@@ -7,6 +7,8 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
     const { t } = useT();
     const { auth, locales } = usePage().props;
     const [seeding, setSeeding] = useState(false);
+    const [copiedPortal, setCopiedPortal] = useState(false);
+    const shopPortalUrl = typeof window !== 'undefined' ? `${window.location.origin}/shop/${settings.id}/login` : `/shop/${settings.id}/login`;
     const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
     const form = useForm({
         name: settings.name,
@@ -117,6 +119,42 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                     <p className="text-sm text-ink-soft">{t('Only the owner can change shop settings.')}</p>
                 )}
             </form>
+
+            {isOwner && (
+                <Card title={t('Direct Shop Login Portal (Counter Deployment Link)')} className="mt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="max-w-2xl text-sm text-ink-soft">
+                            <p className="font-semibold text-ink">{t('Bookmark or Install This Shop URL on Client Counters')}</p>
+                            <p className="mt-0.5 text-xs">
+                                {t('Opening this link locks the login screen to this exact shop so cashiers never log into another shop by mistake.')}
+                            </p>
+                            <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-xl border border-line bg-paper px-3 py-1.5 font-mono text-xs font-semibold text-ink">
+                                <span className="truncate">{shopPortalUrl}</span>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant="secondary"
+                                onClick={() => {
+                                    navigator.clipboard?.writeText(shopPortalUrl);
+                                    setCopiedPortal(true);
+                                    setTimeout(() => setCopiedPortal(false), 2500);
+                                }}
+                            >
+                                {copiedPortal ? `✓ ${t('Copied!')}` : t('Copy Link')}
+                            </Button>
+                            <a
+                                href={`/shop/${settings.id}/login`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-brand-500 to-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
+                            >
+                                {t('Open Portal')} ↗
+                            </a>
+                        </div>
+                    </div>
+                </Card>
+            )}
 
             {isOwner && (
                 <Card title={t('Data Backup & Security (Owner Only)')} className="mt-6">

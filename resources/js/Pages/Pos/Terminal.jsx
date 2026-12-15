@@ -142,6 +142,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const isManager = Boolean(auth?.user?.is_manager);
     const currency = tenant?.currency ?? 'LKR';
     const catalogKey = `${tenant?.id ?? 0}:${branch?.id ?? 0}`;
+    const heldCartsKey = `held-carts:${catalogKey}`;
 
     const [catalog, setCatalog] = useState({ products: [], categories: [], customers: [], doctors: [] });
     const [catalogState, setCatalogState] = useState('loading');
@@ -164,7 +165,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [allergyWarning, setAllergyWarning] = useState(null);
     const [orderType, setOrderType] = useState(table ? 'dine_in' : has('kitchen') ? 'takeaway' : 'retail');
     const [serviceChargeOn, setServiceChargeOn] = useState(true);
-    const [held, setHeld] = useState(() => storage('held-carts', []));
+    const [held, setHeld] = useState(() => storage(heldCartsKey, []));
     const [picker, setPicker] = useState(null);
     const [paying, setPaying] = useState(false);
     const [rxModalOpen, setRxModalOpen] = useState(false);
@@ -538,11 +539,15 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         focusSearch();
     };
 
+    useEffect(() => {
+        setHeld(storage(heldCartsKey, []));
+    }, [heldCartsKey]);
+
     const holdCart = () => {
         if (cart.length === 0) return;
         const next = [...held, { id: uuid(), at: new Date().toISOString(), cart, customerId, cartDiscount, rxData, total: totals.total }];
         setHeld(next);
-        persist('held-carts', next);
+        persist(heldCartsKey, next);
         resetSale();
         notify(t('Bill held.'), 'ok');
     };
@@ -554,7 +559,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         if (entry.rxData) setRxData(entry.rxData);
         const next = held.filter((h) => h.id !== entry.id);
         setHeld(next);
-        persist('held-carts', next);
+        persist(heldCartsKey, next);
         setPicker(null);
     };
 

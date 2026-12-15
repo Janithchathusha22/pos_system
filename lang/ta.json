@@ -516,5 +516,14 @@
     "Rent Now": "இப்போது வாடகைக்கு விடு",
     "Vehicle Rental": "வாகன வாடகை",
     "Daily Rate": "தினசரி கட்டணம்",
-    "Security Deposit": "பாதுகாப்பு வைப்பு"
+    "Security Deposit": "பாதுகாப்பு வைப்பு",
+    "Back": "பின்செல்",
+    "Select Shop": "கடையைத் தேர்ந்தெடுக்கவும்",
+    "All Shops (Auto-detect by email)": "அனைத்து கடைகளும் (மின்னஞ்சல் மூலம்)",
+    "Direct Shop Login Portal (Counter Deployment Link)": "நேரடி கடை உள்நுழைவு இணைப்பு",
+    "Copy Link": "இணைப்பை நகலெடு",
+    "Copied!": "நகலெடுக்கப்பட்டது!",
+    "Open Portal": "திற",
+    "Switch Shop": "கடையை மாற்று",
+    "Dedicated Shop Counter Login — sign in directly to this shop.": "இந்த கடைக்கான நேரடி கவுண்டர் உள்நுழைவு."
 }

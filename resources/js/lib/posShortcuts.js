@@ -179,6 +179,13 @@ export function getPosShortcuts(industry = 'retail', features = []) {
             singlish: 'Bill eka cancel nokara aluth customer kenek add karanna.',
             sensitive: false,
         },
+        {
+            key: 'Alt + ←',
+            label: 'Go Back (Previous Screen)',
+            description: 'Return to the previous page anywhere in the system (Alt + Left Arrow or Alt + Backspace).',
+            singlish: 'Kalina screen ekata ikmanata apahu yanna (Alt + Left Arrow ho Alt + Backspace).',
+            sensitive: false,
+        },
     ];
 
     const industrySpecific = [];

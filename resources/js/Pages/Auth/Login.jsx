@@ -1,8 +1,9 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
-import { Button, Checkbox, Field, Input } from '../../Components/ui';
+import { useEffect, useState } from 'react';
+import { Button, Checkbox, Field, Input, Select } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
+import { getIndustryTheme } from '../../lib/industryTheme';
 
 const DEMO_ACCOUNTS = [
     { label: 'Computer Shop', sub: 'Altrix Tech & PCs', email: 'owner@computer.demo', badge: 'PC · RMA' },
@@ -11,10 +12,34 @@ const DEMO_ACCOUNTS = [
     { label: 'Supermarket', sub: 'Ceylon Super', email: 'owner@supermarket.demo', badge: 'Retail' },
 ];
 
-export default function Login() {
+export default function Login({ lockedShop = null, shops = [], isLocal = true }) {
     const { t } = useT();
-    const form = useForm({ email: '', password: '', remember: true });
+    const form = useForm({
+        email: '',
+        password: '',
+        tenant_id: lockedShop?.id ? String(lockedShop.id) : '',
+        remember: true,
+    });
     const [showPassword, setShowPassword] = useState(false);
+
+    const handleBack = () => {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = '/';
+        }
+    };
+
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'Backspace')) {
+                event.preventDefault();
+                handleBack();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     const submit = (event) => {
         event.preventDefault();
@@ -22,12 +47,14 @@ export default function Login() {
     };
 
     const fillDemo = (email) => {
-        form.setData((prev) => ({ ...prev, email, password: 'password' }));
+        form.setData((prev) => ({ ...prev, email, password: 'password', tenant_id: '' }));
     };
+
+    const activeTheme = lockedShop ? getIndustryTheme(lockedShop.industry) : null;
 
     return (
         <div className="grid min-h-screen bg-[#f3f6f5] lg:grid-cols-12">
-            <Head title={`${t('Sign in')} · ALTRIX POS`} />
+            <Head title={`${lockedShop ? `${lockedShop.name} · ` : ''}${t('Sign in')} · ALTRIX POS`} />
 
             {/* Left Showcase Panel — Built around the official ALTRIX POS Brand Poster */}
             <aside className="relative hidden flex-col items-center justify-between overflow-hidden bg-gradient-to-b from-[#041d3d] via-[#062852] to-[#03152e] p-6 text-white lg:col-span-6 lg:flex xl:col-span-7 xl:p-8">
@@ -35,7 +62,8 @@ export default function Login() {
                     aria-hidden
                     className="pointer-events-none absolute inset-0 opacity-20"
                     style={{
-                        backgroundImage: 'radial-gradient(circle at 20% 15%, rgba(250, 188, 15, 0.28), transparent 45%), radial-gradient(circle at 80% 85%, rgba(19, 128, 111, 0.35), transparent 50%)',
+                        backgroundImage:
+                            'radial-gradient(circle at 20% 15%, rgba(250, 188, 15, 0.28), transparent 45%), radial-gradient(circle at 80% 85%, rgba(19, 128, 111, 0.35), transparent 50%)',
                     }}
                 />
 
@@ -64,8 +92,18 @@ export default function Login() {
 
             {/* Right Clean SaaS Sign-In Panel */}
             <main className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6 xl:col-span-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
+                        <button
+                            type="button"
+                            onClick={handleBack}
+                            title="Alt + ←"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-ink shadow-2xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
+                        >
+                            <span>←</span>
+                            <span>{t('Back')}</span>
+                            <kbd className="hidden rounded bg-paper px-1 font-mono text-[9px] text-ink-soft ring-1 ring-line sm:inline">Alt+←</kbd>
+                        </button>
                         <div className="flex size-9 items-center justify-center rounded-xl bg-[#062852] text-sm font-black tracking-tighter text-amber-400 shadow-sm">
                             AX
                         </div>
@@ -81,22 +119,65 @@ export default function Login() {
 
                 <div className="mx-auto my-auto w-full max-w-md py-6">
                     <div className="rounded-3xl border border-line/80 bg-surface p-7 shadow-[0_12px_40px_-12px_rgba(16,24,40,0.08)] sm:p-9">
-                        <div className="mb-6">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                                <span className="size-1.5 rounded-full bg-brand-600" />
-                                {t('Multi-Industry POS Platform')}
-                            </span>
-                            <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">{t('Welcome back')}</h1>
-                            <p className="mt-1 text-sm text-ink-soft">{t('Sign in to launch your billing counter and live inventory.')}</p>
-                        </div>
+                        {lockedShop ? (
+                            <div className="mb-6">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${activeTheme?.pill || 'bg-brand-50 text-brand-700 ring-brand-500/20'}`}>
+                                        <span>{activeTheme?.icon}</span>
+                                        <span>{t(activeTheme?.label || lockedShop.industry)}</span>
+                                    </span>
+                                    <Link href="/login" className="text-xs font-semibold text-brand-600 hover:underline">
+                                        {t('Switch Shop')}
+                                    </Link>
+                                </div>
+                                <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink">{lockedShop.name}</h1>
+                                <p className="mt-1 text-sm text-ink-soft">
+                                    {t('Dedicated Shop Counter Login — sign in directly to this shop.')}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="mb-6">
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                                    <span className="size-1.5 rounded-full bg-brand-600" />
+                                    {t('Multi-Industry POS Platform')}
+                                </span>
+                                <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">{t('Welcome back')}</h1>
+                                <p className="mt-1 text-sm text-ink-soft">{t('Sign in to launch your billing counter and live inventory.')}</p>
+                            </div>
+                        )}
 
                         <form onSubmit={submit} className="space-y-4">
+                            {!lockedShop && shops.length > 0 && (
+                                <Field
+                                    label={t('Select Shop')}
+                                    error={form.errors.tenant_id}
+                                    hint={
+                                        form.data.tenant_id
+                                            ? `${t('Direct counter URL')}: /shop/${form.data.tenant_id}/login`
+                                            : undefined
+                                    }
+                                >
+                                    <Select
+                                        className="h-11 rounded-xl"
+                                        value={form.data.tenant_id}
+                                        onChange={(e) => form.setData('tenant_id', e.target.value)}
+                                    >
+                                        <option value="">{t('All Shops (Auto-detect by email)')}</option>
+                                        {shops.map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name} ({t(s.industry)})
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </Field>
+                            )}
+
                             <Field label={t('Email')} error={form.errors.email}>
                                 <Input
                                     type="email"
                                     autoFocus
                                     autoComplete="username"
-                                    placeholder="owner@computer.demo"
+                                    placeholder={lockedShop ? 'cashier@yourshop.lk' : 'owner@yourshop.lk'}
                                     className="h-11 rounded-xl"
                                     value={form.data.email}
                                     onChange={(e) => form.setData('email', e.target.value)}
@@ -125,7 +206,9 @@ export default function Login() {
 
                             <div className="flex items-center justify-between pt-0.5">
                                 <Checkbox label={t('Remember me')} checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />
-                                <span className="rounded-md bg-paper px-2 py-0.5 text-xs font-medium text-ink-soft">{t('PIN')}: 1234</span>
+                                {isLocal && (
+                                    <span className="rounded-md bg-paper px-2 py-0.5 text-xs font-medium text-ink-soft">{t('PIN')}: 1234</span>
+                                )}
                             </div>
 
                             <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full shadow-sm" disabled={form.processing}>
@@ -133,40 +216,42 @@ export default function Login() {
                             </Button>
                         </form>
 
-                        {/* One-Click Demo Quick-Fill */}
-                        <div className="mt-6 border-t border-line pt-5">
-                            <div className="mb-2.5 flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{t('Instant Demo Workspaces')}</span>
-                                <span className="text-[11px] text-ink-soft">
-                                    pw: <b className="text-ink">password</b>
-                                </span>
+                        {/* One-Click Demo Quick-Fill (Local / Testing only, hidden on shop-locked portals) */}
+                        {!lockedShop && isLocal && (
+                            <div className="mt-6 border-t border-line pt-5">
+                                <div className="mb-2.5 flex items-center justify-between">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{t('Instant Demo Workspaces')}</span>
+                                    <span className="text-[11px] text-ink-soft">
+                                        pw: <b className="text-ink">password</b>
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {DEMO_ACCOUNTS.map((acc) => {
+                                        const selected = form.data.email === acc.email;
+                                        return (
+                                            <button
+                                                key={acc.email}
+                                                type="button"
+                                                onClick={() => fillDemo(acc.email)}
+                                                className={`group rounded-2xl border p-2.5 text-left transition ${
+                                                    selected
+                                                        ? 'border-brand-500 bg-brand-50/80 ring-2 ring-brand-500/20'
+                                                        : 'border-line bg-paper/40 hover:border-brand-500/50 hover:bg-brand-50/30'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-1">
+                                                    <span className="truncate text-xs font-bold text-ink">{t(acc.label)}</span>
+                                                    <span className="shrink-0 rounded-full bg-brand-100/90 px-2 py-0.5 text-[10px] font-bold text-brand-700">
+                                                        {acc.badge}
+                                                    </span>
+                                                </div>
+                                                <div className="mt-0.5 truncate text-[11px] text-ink-soft">{acc.sub}</div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-2">
-                                {DEMO_ACCOUNTS.map((acc) => {
-                                    const selected = form.data.email === acc.email;
-                                    return (
-                                        <button
-                                            key={acc.email}
-                                            type="button"
-                                            onClick={() => fillDemo(acc.email)}
-                                            className={`group rounded-2xl border p-2.5 text-left transition ${
-                                                selected
-                                                    ? 'border-brand-500 bg-brand-50/80 ring-2 ring-brand-500/20'
-                                                    : 'border-line bg-paper/40 hover:border-brand-500/50 hover:bg-brand-50/30'
-                                            }`}
-                                        >
-                                            <div className="flex items-center justify-between gap-1">
-                                                <span className="truncate text-xs font-bold text-ink">{t(acc.label)}</span>
-                                                <span className="shrink-0 rounded-full bg-brand-100/90 px-2 py-0.5 text-[10px] font-bold text-brand-700">
-                                                    {acc.badge}
-                                                </span>
-                                            </div>
-                                            <div className="mt-0.5 truncate text-[11px] text-ink-soft">{acc.sub}</div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                        )}
                     </div>
 
                     <p className="mt-5 text-center text-sm text-ink-soft">

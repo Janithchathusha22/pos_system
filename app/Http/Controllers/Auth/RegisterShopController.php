@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\TenantOnboarding;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Shop onboarding wizard: choosing an industry preset configures modules, inventory schema and taxes.
@@ -25,7 +25,7 @@ class RegisterShopController extends Controller
         ]);
     }
 
-    public function store(Request $request, TenantOnboarding $onboarding): RedirectResponse
+    public function store(Request $request, TenantOnboarding $onboarding): SymfonyResponse
     {
         $data = $request->validate([
             'shop_name' => ['required', 'string', 'max:120'],
@@ -38,11 +38,24 @@ class RegisterShopController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
+        // Ensure an already-signed-in owner creating a brand-new shop cleanly switches into the new shop session
+        if (Auth::check()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
         $owner = $onboarding->onboard($data);
 
         Auth::login($owner);
+        $request->session()->forget('url.intended');
         $request->session()->regenerate();
+        $request->session()->flash('success', __('Welcome! Your default manager PIN is 1234 — change it in Settings › Users.'));
 
-        return redirect()->route('dashboard')->with('success', __('Welcome! Your default manager PIN is 1234 — change it in Settings › Users.'));
+        if ($request->header('X-Inertia')) {
+            return Inertia::location(route('dashboard'));
+        }
+
+        return redirect()->route('dashboard');
     }
 }

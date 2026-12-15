@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Field, Input } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
@@ -354,6 +354,29 @@ export default function Register({ industries, featureLabels }) {
     const [step, setStep] = useState(1);
     const [showPassword, setShowPassword] = useState(false);
 
+    const handleBack = () => {
+        if (step > 1) {
+            setStep((s) => Math.max(1, s - 1));
+            return;
+        }
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = '/login';
+        }
+    };
+
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'Backspace')) {
+                event.preventDefault();
+                handleBack();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
     const defaultIndustry = industries.computer ? 'computer' : 'pharmacy';
 
     const form = useForm({
@@ -408,17 +431,29 @@ export default function Register({ industries, featureLabels }) {
             {/* Premium Glass Top Navigation */}
             <header className="sticky top-0 z-30 border-b border-line/70 bg-white/85 backdrop-blur-md">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-                    <Link href="/login" className="flex items-center gap-3">
-                        <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#041d3d] to-[#0a3668] text-xs font-black tracking-tight text-amber-400 shadow-md ring-1 ring-amber-400/30">
-                            AX
-                        </div>
-                        <div>
-                            <div className="text-sm font-black uppercase tracking-[0.15em] text-ink">
-                                ALTRIX <span className="text-brand-600">POS</span>
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={handleBack}
+                            title="Alt + ←"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-ink shadow-2xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
+                        >
+                            <span>←</span>
+                            <span>{t('Back')}</span>
+                            <kbd className="hidden rounded bg-paper px-1 font-mono text-[9px] text-ink-soft ring-1 ring-line sm:inline">Alt+←</kbd>
+                        </button>
+                        <Link href="/login" className="flex items-center gap-3">
+                            <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#041d3d] to-[#0a3668] text-xs font-black tracking-tight text-amber-400 shadow-md ring-1 ring-amber-400/30">
+                                AX
                             </div>
-                            <div className="text-[11px] font-medium text-ink-soft">Smarter Business Solutions</div>
-                        </div>
-                    </Link>
+                            <div>
+                                <div className="text-sm font-black uppercase tracking-[0.15em] text-ink">
+                                    ALTRIX <span className="text-brand-600">POS</span>
+                                </div>
+                                <div className="text-[11px] font-medium text-ink-soft">Smarter Business Solutions</div>
+                            </div>
+                        </Link>
+                    </div>
                     <div className="flex items-center gap-3">
                         <LanguageSwitcher />
                         <Link

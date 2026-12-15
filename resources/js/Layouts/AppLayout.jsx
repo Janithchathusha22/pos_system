@@ -249,6 +249,25 @@ export default function AppLayout({ children, fullBleed = false }) {
 
     useEffect(() => setMenuOpen(false), [url]);
 
+    const handleBack = () => {
+        if (typeof window !== 'undefined' && window.history.length > 1) {
+            window.history.back();
+        } else {
+            router.visit('/dashboard');
+        }
+    };
+
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'Backspace')) {
+                event.preventDefault();
+                handleBack();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     const handleLogout = (event) => {
         event?.preventDefault();
         if (loggingOut) return;
@@ -359,6 +378,17 @@ export default function AppLayout({ children, fullBleed = false }) {
                 <header className="sticky top-0 z-20 flex h-15 items-center gap-3 border-b border-line/80 bg-surface/95 px-4 backdrop-blur lg:px-6">
                     <button type="button" className="rounded-lg p-2 text-ink-soft hover:bg-paper lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Menu">
                         ☰
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleBack}
+                        title={`${t('Back')} (Alt + ←)`}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-[#f4f7f6] px-2.5 text-xs font-bold text-ink transition hover:border-brand-500/40 hover:bg-brand-50/50"
+                    >
+                        <span>←</span>
+                        <span className="hidden sm:inline">{t('Back')}</span>
+                        <kbd className="hidden rounded bg-white px-1 font-mono text-[9px] text-ink-soft ring-1 ring-line md:inline">Alt+←</kbd>
                     </button>
 
                     {branches?.length > 1 ? (

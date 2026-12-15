@@ -42,8 +42,11 @@ Route::post('/locale', [PreferenceController::class, 'locale'])->name('locale.up
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
 });
+
+// Available to guests and authenticated users switching directly between shop portals (/shop/{tenant}/login).
+Route::get('/shop/{tenant}/login', [LoginController::class, 'create'])->name('shop.login');
+Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
 
 // Available to both guests and authenticated owners (+ Create Shop button).
 Route::get('/register', [RegisterShopController::class, 'create'])->name('register');

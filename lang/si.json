@@ -516,5 +516,14 @@
     "Rent Now": "දැන් කුලියට දෙන්න",
     "Vehicle Rental": "වාහන කුලිය",
     "Daily Rate": "දෛනික ගාස්තුව",
-    "Security Deposit": "ආරක්ෂක තැන්පතුව"
+    "Security Deposit": "ආරක්ෂක තැන්පතුව",
+    "Back": "ආපසු",
+    "Select Shop": "සාප්පුව තෝරන්න",
+    "All Shops (Auto-detect by email)": "සියලුම සාප්පු (ඊමේල් අනුව ස්වයංක්‍රීයව)",
+    "Direct Shop Login Portal (Counter Deployment Link)": "සෘජු සාප්පු පිවිසුම් සබැඳිය (Counter URL)",
+    "Copy Link": "සබැඳිය පිටපත් කරන්න",
+    "Copied!": "පිටපත් කළා!",
+    "Open Portal": "පිවිසුම විවෘත කරන්න",
+    "Switch Shop": "සාප්පුව මාරු කරන්න",
+    "Dedicated Shop Counter Login — sign in directly to this shop.": "මෙම සාප්පුවට පමණක් වෙන් වූ කවුන්ටර පිවිසුම."
 }
