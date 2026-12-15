@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Spatie\Permission\Models\Role;
 
@@ -42,6 +43,11 @@ class TenantOnboarding
                     'si' => 'ස්තූතියි! නැවත එන්න.',
                     'ta' => 'நன்றி! மீண்டும் வருக.',
                 ],
+                ...(Schema::hasColumn('tenants', 'plan') ? [
+                    'plan' => 'trial',
+                    'subscription_status' => 'trial',
+                    'subscription_expires_at' => now()->addDays(14)->toDateString(),
+                ] : []),
                 ...$preset['settings'],
             ]);
 

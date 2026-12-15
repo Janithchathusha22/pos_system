@@ -353,6 +353,19 @@ export default function AppLayout({ children, fullBleed = false }) {
                 </nav>
 
                 <div className="space-y-1.5 border-t border-line/70 p-3">
+                    {(auth?.user?.is_super_admin || auth?.user?.is_owner) && (
+                        <Link
+                            href="/admin/shops"
+                            className={`flex w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 px-3 py-1.5 text-xs font-bold transition ${
+                                path.startsWith('/admin/shops')
+                                    ? 'bg-violet-600 text-white'
+                                    : 'bg-violet-50/70 text-violet-700 hover:bg-violet-100'
+                            }`}
+                        >
+                            <span>🛡</span>
+                            <span>{t('SaaS Admin')}</span>
+                        </Link>
+                    )}
                     {auth?.user?.is_manager && (
                         <Link
                             href="/register"

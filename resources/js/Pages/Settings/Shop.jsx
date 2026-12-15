@@ -88,6 +88,42 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                     </Card>
 
                     <Card title={t('Receipt')}>
+                        <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-paper/50 p-3.5">
+                            {settings.logo_path ? (
+                                <img src={settings.logo_path} alt={settings.name} className="h-14 w-auto rounded-lg border border-line bg-white object-contain p-1" />
+                            ) : (
+                                <div className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-line bg-white text-xs text-ink-soft">
+                                    Logo
+                                </div>
+                            )}
+                            <div className="flex-1">
+                                <div className="text-xs font-bold text-ink">{t('Thermal Receipt Shop Logo (PNG / JPG)')}</div>
+                                <div className="text-[11px] text-ink-soft">{t('Printed in crisp grayscale at the top of every 80mm / 58mm bill.')}</div>
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        disabled={!isOwner}
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            router.post('/settings/shop/logo', { logo: file }, { forceFormData: true, preserveScroll: true });
+                                        }}
+                                        className="text-xs text-ink-soft"
+                                    />
+                                    {settings.logo_path && isOwner && (
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => router.delete('/settings/shop/logo', { preserveScroll: true })}
+                                        >
+                                            {t('Remove Logo')}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
                         <Field label={t('Paper width')} className="mb-4 max-w-xs">
                             <Select value={data.receipt_width} onChange={(e) => setData('receipt_width', Number(e.target.value))}>
                                 <option value={80}>80 mm</option>

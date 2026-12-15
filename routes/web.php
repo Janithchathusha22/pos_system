@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterShopController;
 use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
@@ -46,6 +48,10 @@ Route::post('/locale', [PreferenceController::class, 'locale'])->name('locale.up
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->name('password.email')->middleware('throttle:6,1');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update')->middleware('throttle:6,1');
 });
 
 // Available to guests and authenticated users switching directly between shop portals (/shop/{tenant}/login).
@@ -59,11 +65,17 @@ Route::post('/gym/{tenant}/portal/logout', [GymPortalController::class, 'logout'
 
 // Available to both guests and authenticated owners (+ Create Shop button).
 Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
-Route::post('/register', [RegisterShopController::class, 'store']);
+Route::post('/register', [RegisterShopController::class, 'store'])->middleware('throttle:10,1');
 
 Route::match(['get', 'post'], '/logout', [LoginController::class, 'destroy'])->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/subscription/expired', fn () => Inertia::render('Subscription/Expired'))->name('subscription.expired');
+    Route::get('/admin/shops', [SuperAdminController::class, 'index'])->name('admin.shops.index');
+    Route::put('/admin/shops/{tenant}', [SuperAdminController::class, 'updateSubscription'])->name('admin.shops.update');
+});
+
+Route::middleware(['auth', 'subscription'])->group(function () {
     Route::post('/branch', [PreferenceController::class, 'branch'])->name('branch.switch');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -207,6 +219,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('settings')->name('settings.')->middleware('role:owner|manager')->group(function () {
         Route::get('/shop', [ShopController::class, 'edit'])->name('shop.edit');
         Route::put('/shop', [ShopController::class, 'update'])->name('shop.update')->middleware('role:owner');
+        Route::post('/shop/logo', [ShopController::class, 'uploadLogo'])->name('shop.logo')->middleware('role:owner');
+        Route::delete('/shop/logo', [ShopController::class, 'removeLogo'])->name('shop.logo.destroy')->middleware('role:owner');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');

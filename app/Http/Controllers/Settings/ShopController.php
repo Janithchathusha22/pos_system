@@ -6,6 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,5 +63,54 @@ class ShopController extends Controller
         );
 
         return back()->with('success', __('Settings saved.'));
+    }
+
+    public function uploadLogo(Request $request): RedirectResponse
+    {
+        if (! Schema::hasColumn('tenants', 'logo_path')) {
+            Artisan::call('migrate', [
+                '--path' => 'database/migrations/2026_12_15_220000_add_saas_subscription_and_logo_to_tenants.php',
+                '--force' => true,
+            ]);
+        }
+
+        $request->validate([
+            'logo' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+
+        $tenant = $request->user()->tenant;
+        $dir = public_path('uploads/logos');
+        File::ensureDirectoryExists($dir);
+
+        if ($tenant->logo_path && str_starts_with($tenant->logo_path, '/uploads/logos/')) {
+            $oldPath = public_path(ltrim($tenant->logo_path, '/'));
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        $file = $request->file('logo');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = 'shop-'.$tenant->id.'-'.Str::random(8).'.'.$ext;
+        $file->move($dir, $filename);
+
+        $tenant->update(['logo_path' => '/uploads/logos/'.$filename]);
+
+        return back()->with('success', __('Shop receipt logo updated.'));
+    }
+
+    public function removeLogo(Request $request): RedirectResponse
+    {
+        $tenant = $request->user()->tenant;
+        if ($tenant->logo_path && str_starts_with($tenant->logo_path, '/uploads/logos/')) {
+            $oldPath = public_path(ltrim($tenant->logo_path, '/'));
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        $tenant->update(['logo_path' => null]);
+
+        return back()->with('success', __('Shop logo removed.'));
     }
 }

@@ -9,9 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'name', 'industry', 'features', 'default_locale', 'currency', 'vat_rate', 'sscl_rate',
+    'name', 'industry', 'plan', 'subscription_status', 'subscription_expires_at',
+    'features', 'default_locale', 'currency', 'vat_rate', 'sscl_rate',
     'service_charge_rate', 'prices_include_tax', 'receipt_header', 'receipt_footer',
-    'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width',
+    'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width', 'logo_path',
 ])]
 class Tenant extends Model
 {
@@ -32,7 +33,21 @@ class Tenant extends Model
             'service_charge_rate' => 'decimal:2',
             'prices_include_tax' => 'boolean',
             'receipt_width' => 'integer',
+            'subscription_expires_at' => 'date',
         ];
+    }
+
+    public function isSubscriptionActive(): bool
+    {
+        $status = $this->subscription_status ?? 'active';
+        if ($status === 'suspended') {
+            return false;
+        }
+        if ($this->subscription_expires_at !== null && $this->subscription_expires_at->lt(today())) {
+            return false;
+        }
+
+        return true;
     }
 
     public function hasFeature(string $feature): bool

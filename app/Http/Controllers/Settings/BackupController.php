@@ -89,6 +89,12 @@ class BackupController extends Controller
             'pc_build_quotes' => $fetchTenant('pc_build_quotes'),
             'repair_jobs' => $fetchTenant('repair_jobs'),
             'warranty_claims' => $fetchTenant('warranty_claims'),
+            'vehicles' => $fetchTenant('vehicles'),
+            'vehicle_rentals' => $fetchTenant('vehicle_rentals'),
+            'gym_members' => $fetchTenant('gym_members'),
+            'gym_schedules' => $fetchTenant('gym_schedules'),
+            'gym_iot_devices' => $fetchTenant('gym_iot_devices'),
+            'gym_attendances' => $fetchTenant('gym_attendances'),
             'audit_logs' => $fetchTenant('audit_logs'),
         ];
 

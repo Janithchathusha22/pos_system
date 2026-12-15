@@ -25,7 +25,7 @@ class LoginController extends Controller
 
         return Inertia::render('Auth/Login', [
             'lockedShop' => $lockedTenant?->only(['id', 'name', 'industry', 'phone']),
-            'shops' => $lockedTenant
+            'shops' => ($lockedTenant || ! app()->isLocal())
                 ? []
                 : Tenant::orderBy('name')->get(['id', 'name', 'industry']),
             'isLocal' => app()->isLocal(),

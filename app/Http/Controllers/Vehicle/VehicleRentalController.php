@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,7 +29,10 @@ class VehicleRentalController extends Controller
 
         if (! $hasTables) {
             try {
-                Artisan::call('migrate', ['--force' => true]);
+                Artisan::call('migrate', [
+                    '--path' => 'database/migrations/2026_12_15_000001_create_vehicle_rental_tables.php',
+                    '--force' => true,
+                ]);
                 $hasTables = Schema::hasTable('vehicles') && Schema::hasTable('vehicle_rentals');
             } catch (\Throwable) {
                 $hasTables = false;
@@ -185,9 +189,11 @@ class VehicleRentalController extends Controller
 
     public function storeRental(Request $request): RedirectResponse
     {
+        $tenantId = $request->user()->tenant_id;
+
         $data = $request->validate([
-            'vehicle_id' => ['required', 'integer', 'exists:vehicles,id'],
-            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'vehicle_id' => ['required', 'integer', Rule::exists('vehicles', 'id')->where('tenant_id', $tenantId)],
+            'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')->where('tenant_id', $tenantId)],
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_phone' => ['nullable', 'string', 'max:32'],
             'customer_nic' => ['nullable', 'string', 'max:32'],
@@ -205,8 +211,18 @@ class VehicleRentalController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($request, $data): void {
+        DB::transaction(function () use ($request, $tenantId, $data): void {
             $vehicle = Vehicle::lockForUpdate()->findOrFail($data['vehicle_id']);
+
+            $status = $data['status'] ?? 'active';
+            if ($status === 'active' && $vehicle->status !== 'available') {
+                throw ValidationException::withMessages([
+                    'vehicle_id' => __('This vehicle (:plate) is currently :status and cannot be rented out twice.', [
+                        'plate' => $vehicle->registration_no,
+                        'status' => $vehicle->status,
+                    ]),
+                ]);
+            }
 
             $start = Carbon::parse($data['start_date']);
             if (! empty($data['rental_days'])) {
@@ -220,10 +236,13 @@ class VehicleRentalController extends Controller
             }
             $dailyRate = (float) $data['daily_rate'];
             $total = round($days * $dailyRate, 2);
-            $status = $data['status'] ?? 'active';
 
-            $nextSeq = (int) VehicleRental::where('tenant_id', $request->user()->tenant_id)->count() + 1;
+            $nextSeq = (int) VehicleRental::where('tenant_id', $tenantId)->max('id') + 1;
             $rentalNo = sprintf('RNT-%05d', $nextSeq);
+            while (VehicleRental::where('tenant_id', $tenantId)->where('rental_no', $rentalNo)->exists()) {
+                $nextSeq++;
+                $rentalNo = sprintf('RNT-%05d', $nextSeq);
+            }
 
             VehicleRental::create([
                 'branch_id' => $request->user()->branch_id,

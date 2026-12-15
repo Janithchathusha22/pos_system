@@ -2,13 +2,15 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, PageHeader } from '../Components/ui';
 import { useT } from '../lib/i18n';
+import { getPosShortcuts } from '../lib/posShortcuts';
 import { money, num } from '../lib/util';
 
-export default function Dashboard({ productCount = 1, stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps }) {
+export default function Dashboard({ productCount = 1, stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps, vehicleOps, gymOps }) {
     const { t } = useT();
     const { tenant, auth } = usePage().props;
     const isPharmacy = tenant?.features?.includes('pharmacy');
     const isComputer = tenant?.features?.includes('computer');
+    const shortcuts = getPosShortcuts(tenant?.industry, tenant?.features);
     const isOwner = Boolean(auth.user?.is_owner);
     const peak = Math.max(1, ...last7.map((day) => day.total));
     const currency = tenant?.currency;
@@ -172,6 +174,104 @@ export default function Dashboard({ productCount = 1, stats, last7, topProducts,
                 </section>
             )}
 
+            {vehicleOps && (
+                <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
+                    <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+                    <div className="pointer-events-none absolute -top-20 -right-10 size-72 rounded-full bg-sky-500/25 blur-3xl" />
+                    <div className="relative flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-sky-300">
+                            <span className="pulse-dot size-1.5 rounded-full bg-sky-400" /> {t('Vehicle Fleet & Rental Operations')}
+                        </div>
+                        <Link href="/vehicle/rentals" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                            {t('Manage Fleet & Rentals')} →
+                        </Link>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t('Available Fleet'), value: vehicleOps.available, tone: 'text-emerald-300' },
+                            { label: t('Currently Rented'), value: vehicleOps.rented, tone: 'text-amber-300' },
+                            { label: t('Overdue Returns'), value: vehicleOps.overdue_rentals, tone: vehicleOps.overdue_rentals > 0 ? 'text-rose-400' : 'text-slate-300' },
+                            { label: t('Docs Expiring ≤30d'), value: vehicleOps.expiring_docs, tone: vehicleOps.expiring_docs > 0 ? 'text-amber-300' : 'text-slate-300' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</div>
+                                <div className={`tabular mt-1 text-3xl font-black ${s.tone}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+                    {vehicleOps.active_rentals?.length > 0 && (
+                        <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Active Rentals & Due Dates')}</div>
+                            <div className="grid gap-1 sm:grid-cols-2">
+                                {vehicleOps.active_rentals.map((r) => (
+                                    <Link key={r.id} href="/vehicle/rentals" className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/5">
+                                        <span className="truncate">
+                                            <span className="font-mono text-sky-300">{r.rental_no}</span> · <b>{r.vehicle_label}</b> · {r.customer_name}
+                                        </span>
+                                        <span className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${r.days_remaining < 0 ? 'bg-rose-500/20 text-rose-300' : r.days_remaining === 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                                            {r.days_remaining < 0 ? `Overdue ${Math.abs(r.days_remaining)}d` : r.days_remaining === 0 ? 'Due Today' : `${r.days_remaining}d left`}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {gymOps && (
+                <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
+                    <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+                    <div className="pointer-events-none absolute -top-20 -right-10 size-72 rounded-full bg-rose-500/25 blur-3xl" />
+                    <div className="relative flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-rose-300">
+                            <span className="pulse-dot size-1.5 rounded-full bg-rose-400" /> {t('Gym & Fitness Operations')}
+                        </div>
+                        <div className="flex gap-2">
+                            <Link href="/gym/members" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('Gym Members')}
+                            </Link>
+                            <Link href="/gym/schedules" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('Schedules')}
+                            </Link>
+                            <Link href="/gym/iot" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                                {t('IoT Fingerprint')}
+                            </Link>
+                        </div>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t('Active Members'), value: gymOps.active_members, tone: 'text-emerald-300' },
+                            { label: t('Fingerprint Punches Today'), value: gymOps.checkins_today, tone: 'text-sky-300' },
+                            { label: t('Due ≤ 7 Days'), value: gymOps.due_soon_members, tone: 'text-amber-300' },
+                            { label: t('Payment Overdue'), value: gymOps.overdue_members, tone: gymOps.overdue_members > 0 ? 'text-rose-400' : 'text-slate-300' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</div>
+                                <div className={`tabular mt-1 text-3xl font-black ${s.tone}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+                    {gymOps.payment_alerts?.length > 0 && (
+                        <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Membership Payment Reminders')}</div>
+                            <div className="grid gap-1 sm:grid-cols-2">
+                                {gymOps.payment_alerts.map((m) => (
+                                    <Link key={m.id} href={`/pos?gym_member=${m.id}`} className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/5">
+                                        <span className="truncate">
+                                            <span className="font-mono text-rose-300">{m.member_code}</span> · <b>{m.full_name}</b> · {money(m.plan_fee, currency)}
+                                        </span>
+                                        <span className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${m.days_until_expiry < 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                                            {m.days_until_expiry < 0 ? `Overdue ${Math.abs(m.days_until_expiry)}d` : m.days_until_expiry === 0 ? 'Due Today' : `Due in ${m.days_until_expiry}d`}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
+
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
                 <Card title={t('Last 7 days')} className="lg:col-span-2">
                     <div className="flex h-44 items-end gap-3">
@@ -325,6 +425,31 @@ export default function Dashboard({ productCount = 1, stats, last7, topProducts,
                             </li>
                         ))}
                     </ul>
+                </Card>
+
+                {/* POS Cashier Keyboard Shortcuts Quick-Reference Card on Dashboard */}
+                <Card
+                    title={`⌨️ ${t('POS Cashier Keyboard Shortcuts')}`}
+                    className="lg:col-span-3"
+                    actions={
+                        <Link href="/pos/cashiers" className="text-xs font-bold text-brand-600 hover:underline">
+                            {t('Full Printable Guide & Cashiers')} →
+                        </Link>
+                    }
+                >
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                        {[...shortcuts.core.slice(0, 8), ...shortcuts.admin.slice(0, 4)].map((sc) => (
+                            <div key={sc.key} className="flex items-center gap-2.5 rounded-xl border border-line/80 bg-paper/50 px-3 py-2">
+                                <kbd className="shrink-0 rounded-lg border border-line bg-white px-2 py-0.5 font-mono text-[11px] font-extrabold text-ink shadow-2xs">
+                                    {sc.key}
+                                </kbd>
+                                <div className="min-w-0">
+                                    <div className="truncate text-xs font-bold text-ink">{sc.label}</div>
+                                    <div className="truncate text-[10.5px] text-ink-soft">{sc.singlish}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 </Card>
             </div>
         </>

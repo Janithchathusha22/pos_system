@@ -9,4 +9,6 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::post('/iot/gym/checkin', [GymIotController::class, 'webhookCheckin'])->name('api.iot.gym.checkin');
+Route::post('/iot/gym/checkin', [GymIotController::class, 'webhookCheckin'])
+    ->name('api.iot.gym.checkin')
+    ->middleware('throttle:120,1');

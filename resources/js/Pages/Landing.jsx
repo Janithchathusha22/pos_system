@@ -76,6 +76,30 @@ const INDUSTRIES = [
         soft: 'bg-rose-50 text-rose-700',
         desc: 'Dining tables, kitchen tickets, guest room credit folios & multi-language guest invoices.',
     },
+    {
+        key: 'agriculture',
+        name: 'Agriculture & Agro Shop',
+        badge: '50kg / FEFO',
+        tone: 'from-green-600 to-emerald-700',
+        soft: 'bg-green-50 text-green-700',
+        desc: 'Fertilizer 50kg bag & loose kg pricing, seed/agro-chemical FEFO expiry guard & farmer khata credit.',
+    },
+    {
+        key: 'vehicle',
+        name: 'Vehicle Shop & Rent-a-Car',
+        badge: 'Fleet + Parts',
+        tone: 'from-sky-600 to-indigo-700',
+        soft: 'bg-sky-50 text-sky-700',
+        desc: 'Vehicle fleet & rental agreements (daily/KM billing, deposits), spare parts POS & battery serial warranties.',
+    },
+    {
+        key: 'gym',
+        name: 'Gym & Fitness Center',
+        badge: 'IoT + Portal',
+        tone: 'from-rose-600 to-orange-600',
+        soft: 'bg-rose-50 text-rose-700',
+        desc: 'Member fee reminders, workout schedules, ZKTeco/ESP32 fingerprint door lock webhook & Member Self-Login Portal.',
+    },
 ];
 
 const CAPABILITIES = [
@@ -307,14 +331,14 @@ export default function Landing() {
                 </div>
             </section>
 
-            {/* 9 Industry Showcase Grid */}
+            {/* 12 Industry Showcase Grid */}
             <section id="industries" className="mx-auto max-w-7xl px-4 py-16 lg:px-8">
                 <div className="mx-auto max-w-2xl text-center">
                     <span className="inline-flex rounded-full bg-brand-50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-brand-700 ring-1 ring-brand-500/20">
                         Built Around Your Workflow
                     </span>
                     <h2 className="mt-3 text-3xl font-black tracking-tight text-ink sm:text-4xl">
-                        One platform. <span className="text-brand-600">9 tailored industry suites.</span>
+                        One platform. <span className="text-brand-600">12 tailored industry suites.</span>
                     </h2>
                     <p className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base">
                         Choose your business type at sign-up and ALTRIX automatically configures your billing screens, stock controls, and printouts.

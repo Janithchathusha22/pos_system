@@ -20,6 +20,13 @@ export default function Receipt({ sale, tenant, dictionary, locale }) {
             lang={lang}
         >
             <div className="text-center">
+                {tenant?.logo_path && (
+                    <img
+                        src={tenant.logo_path}
+                        alt={tenant?.name || 'Shop Logo'}
+                        className="mx-auto mb-2 max-h-16 w-auto object-contain grayscale"
+                    />
+                )}
                 <div style={{ fontSize: 26 * scale }} className="font-semibold">
                     {pick(tenant?.receipt_header, lang) || tenant?.name}
                 </div>

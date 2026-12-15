@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Models\GymAttendance;
+use App\Models\GymMember;
 use App\Models\PcBuildQuote;
 use App\Models\Prescription;
 use App\Models\Product;
@@ -12,6 +14,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
+use App\Models\Vehicle;
+use App\Models\VehicleRental;
 use App\Models\WarrantyClaim;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -172,6 +176,76 @@ class DashboardController extends Controller
             ];
         }
 
+        $vehicleOps = null;
+        if ($user->tenant->hasFeature('vehicle_rental') && Schema::hasTable('vehicles') && Schema::hasTable('vehicle_rentals')) {
+            $today = today();
+            $in30 = today()->addDays(30);
+            $fleet = Vehicle::where('branch_id', $branchId);
+            $activeRentals = VehicleRental::with('vehicle:id,registration_no,make_model')
+                ->where('branch_id', $branchId)
+                ->whereIn('status', ['active', 'reserved'])
+                ->orderBy('expected_return_date')
+                ->limit(6)
+                ->get()
+                ->map(fn (VehicleRental $r) => [
+                    'id' => $r->id,
+                    'rental_no' => $r->rental_no,
+                    'customer_name' => $r->customer_name,
+                    'vehicle_label' => trim(($r->vehicle?->registration_no ?? '').' '.($r->vehicle?->make_model ?? '')),
+                    'expected_return_date' => $r->expected_return_date?->toDateString(),
+                    'days_remaining' => $r->expected_return_date ? (int) $today->diffInDays($r->expected_return_date, false) : 0,
+                    'balance_due' => max(0, round((float) $r->total_amount - (float) $r->advance_paid, 2)),
+                ]);
+
+            $vehicleOps = [
+                'total_fleet' => (clone $fleet)->count(),
+                'available' => (clone $fleet)->where('status', 'available')->count(),
+                'rented' => (clone $fleet)->where('status', 'rented')->count(),
+                'overdue_rentals' => VehicleRental::where('branch_id', $branchId)
+                    ->whereIn('status', ['active', 'reserved'])
+                    ->whereDate('expected_return_date', '<', $today)
+                    ->count(),
+                'expiring_docs' => (clone $fleet)
+                    ->where(fn ($q) => $q->whereDate('insurance_expiry', '<=', $in30)->orWhereDate('revenue_license_expiry', '<=', $in30))
+                    ->count(),
+                'active_rentals' => $activeRentals,
+            ];
+        }
+
+        $gymOps = null;
+        if ($user->tenant->hasFeature('gym') && Schema::hasTable('gym_members')) {
+            $today = today();
+            $in7 = today()->addDays(7);
+            $members = GymMember::where('branch_id', $branchId);
+            $paymentAlerts = (clone $members)
+                ->where('status', '!=', 'frozen')
+                ->whereDate('membership_expiry', '<=', $in7)
+                ->orderBy('membership_expiry')
+                ->limit(6)
+                ->get(['id', 'member_code', 'full_name', 'phone', 'plan_name', 'plan_fee', 'membership_expiry'])
+                ->map(fn (GymMember $m) => [
+                    'id' => $m->id,
+                    'member_code' => $m->member_code,
+                    'full_name' => $m->full_name,
+                    'phone' => $m->phone,
+                    'plan_name' => $m->plan_name,
+                    'plan_fee' => (float) $m->plan_fee,
+                    'membership_expiry' => $m->membership_expiry?->toDateString(),
+                    'days_until_expiry' => $m->membership_expiry ? (int) $today->diffInDays($m->membership_expiry, false) : 0,
+                ]);
+
+            $gymOps = [
+                'total_members' => (clone $members)->count(),
+                'active_members' => (clone $members)->where('status', 'active')->whereDate('membership_expiry', '>=', $today)->count(),
+                'overdue_members' => (clone $members)->where('status', '!=', 'frozen')->whereDate('membership_expiry', '<', $today)->count(),
+                'due_soon_members' => (clone $members)->where('status', '!=', 'frozen')->whereBetween('membership_expiry', [$today, $in7])->count(),
+                'checkins_today' => Schema::hasTable('gym_attendances')
+                    ? GymAttendance::where('branch_id', $branchId)->whereDate('check_in_at', $today)->where('access_granted', true)->count()
+                    : 0,
+                'payment_alerts' => $paymentAlerts,
+            ];
+        }
+
         return Inertia::render('Dashboard', [
             'productCount' => Product::where('is_active', true)->count(),
             'stats' => [
@@ -190,6 +264,8 @@ class DashboardController extends Controller
             'expiring' => $expiring,
             'expiryTabs' => $expiryTabs,
             'computerOps' => $computerOps,
+            'vehicleOps' => $vehicleOps,
+            'gymOps' => $gymOps,
             'recentSales' => Sale::where('branch_id', $branchId)->latest()->limit(6)->get(['id', 'invoice_no', 'total', 'status', 'created_at']),
         ]);
     }

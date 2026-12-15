@@ -206,9 +206,14 @@ export default function Login({ lockedShop = null, shops = [], isLocal = true })
 
                             <div className="flex items-center justify-between pt-0.5">
                                 <Checkbox label={t('Remember me')} checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />
-                                {isLocal && (
-                                    <span className="rounded-md bg-paper px-2 py-0.5 text-xs font-medium text-ink-soft">{t('PIN')}: 1234</span>
-                                )}
+                                <div className="flex items-center gap-2">
+                                    {isLocal && (
+                                        <span className="rounded-md bg-paper px-2 py-0.5 text-xs font-medium text-ink-soft">{t('PIN')}: 1234</span>
+                                    )}
+                                    <Link href="/forgot-password" className="text-xs font-semibold text-brand-600 hover:underline">
+                                        {t('Forgot password?')}
+                                    </Link>
+                                </div>
                             </div>
 
                             <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full shadow-sm" disabled={form.processing}>
