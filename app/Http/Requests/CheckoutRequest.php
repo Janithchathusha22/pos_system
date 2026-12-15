@@ -31,7 +31,8 @@ class CheckoutRequest extends FormRequest
         return [
             $prefix.'idempotency_key' => ['required', 'uuid'],
             $prefix.'items' => ['required', 'array', 'min:1'],
-            $prefix.'items.*.product_id' => ['required', 'integer'],
+            $prefix.'items.*.product_id' => ['nullable', 'integer', 'required_without:'.$prefix.'items.*.custom_name'],
+            $prefix.'items.*.custom_name' => ['nullable', 'string', 'max:160', 'required_without:'.$prefix.'items.*.product_id'],
             $prefix.'items.*.variant_id' => ['nullable', 'integer'],
             $prefix.'items.*.unit_id' => ['nullable', 'integer'],
             $prefix.'items.*.product_batch_id' => ['nullable', 'integer'],

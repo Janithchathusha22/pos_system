@@ -60,18 +60,28 @@ class CheckoutService
         $branchId = $user->branch_id;
 
         return DB::transaction(function () use ($user, $tenant, $branchId, $payload, $offline): Sale {
-            $products = Product::query()
-                ->with(['units', 'variants', 'recipeItems'])
-                ->whereIn('id', collect($payload['items'])->pluck('product_id'))
-                ->get()
-                ->keyBy('id');
+            $productIds = collect($payload['items'])->pluck('product_id')->filter()->values();
+            $products = $productIds->isNotEmpty()
+                ? Product::query()
+                    ->with(['units', 'variants', 'recipeItems'])
+                    ->whereIn('id', $productIds)
+                    ->get()
+                    ->keyBy('id')
+                : collect();
 
+            $customProduct = null;
             $lines = [];
             $needsPrescription = false;
             $hasControlled = false;
 
             foreach ($payload['items'] as $item) {
-                $product = $products->get($item['product_id']);
+                $customName = trim((string) ($item['custom_name'] ?? ''));
+
+                if (empty($item['product_id']) && $customName !== '') {
+                    $product = $customProduct ??= $this->resolveCustomItemProduct($tenant);
+                } else {
+                    $product = $products->get($item['product_id']);
+                }
 
                 if ($product === null) {
                     throw ValidationException::withMessages(['items' => __('Product not found.')]);
@@ -333,7 +343,10 @@ class CheckoutService
 
         $name = $product->name;
 
-        if ($variant !== null) {
+        $customName = trim((string) ($item['custom_name'] ?? ''));
+        if ($customName !== '') {
+            $name = ['en' => $customName, 'si' => $customName, 'ta' => $customName];
+        } elseif ($variant !== null) {
             $name = array_map(fn ($value) => $value.' ('.$variant->label().')', $name);
         }
 
@@ -468,6 +481,27 @@ class CheckoutService
                 'discount_pin' => __('Discounts above 5% require a valid Manager PIN.'),
             ]);
         }
+    }
+
+    private function resolveCustomItemProduct(Tenant $tenant): Product
+    {
+        return Product::withoutGlobalScopes()->firstOrCreate(
+            ['tenant_id' => $tenant->id, 'sku' => 'MISC-ITEM'],
+            [
+                'name' => [
+                    'en' => 'Custom / Quick Item',
+                    'si' => 'වෙනත් අයිතමය',
+                    'ta' => 'தனிப்பயன் பொருள்',
+                ],
+                'type' => 'service',
+                'base_unit' => 'pcs',
+                'cost_price' => 0,
+                'sell_price' => 0,
+                'track_stock' => false,
+                'is_taxable' => true,
+                'is_active' => false,
+            ]
+        );
     }
 
     private function nextInvoiceNumber(User $user): string

@@ -188,10 +188,25 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [printMode, setPrintMode] = useState('receipt');
     const [labelLocale, setLabelLocale] = useState(locale);
     const [message, setMessage] = useState(null);
+    const [quickName, setQuickName] = useState('');
+    const [quickQty, setQuickQty] = useState('1');
+    const [quickPrice, setQuickPrice] = useState('');
+    const [quickOpen, setQuickOpen] = useState(false);
+    const [quickHighlight, setQuickHighlight] = useState(0);
+    const [totalEditing, setTotalEditing] = useState(false);
+    const [totalDraft, setTotalDraft] = useState('');
     const searchRef = useRef(null);
     const billDiscountRef = useRef(null);
+    const quickNameRef = useRef(null);
+    const quickQtyRef = useRef(null);
+    const quickPriceRef = useRef(null);
+    const totalInputRef = useRef(null);
 
     const focusSearch = useCallback(() => setTimeout(() => searchRef.current?.focus(), 0), []);
+    const focusQuickEntry = useCallback(() => setTimeout(() => {
+        quickNameRef.current?.focus();
+        quickNameRef.current?.select();
+    }, 0), []);
     const notify = useCallback((text, tone = 'error') => {
         setMessage({ text, tone });
         setTimeout(() => setMessage(null), 4000);
@@ -356,6 +371,27 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             .slice(0, 60);
     }, [catalog.products, search, category]);
 
+    const quickMatches = useMemo(() => {
+        const term = quickName.trim().toLowerCase();
+        if (!term) return [];
+        return catalog.products
+            .filter((p) => {
+                const haystack = [
+                    ...Object.values(p.name ?? {}),
+                    p.brand_name,
+                    p.generic_name,
+                    p.strength,
+                    p.sku,
+                    p.barcode,
+                ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                return haystack.includes(term);
+            })
+            .slice(0, 6);
+    }, [catalog.products, quickName]);
+
     /* ---------------- cart operations ---------------- */
 
     const lineFrom = (product, { variant = null, unit = null, quantity = 1, serials = [] } = {}) => {
@@ -466,14 +502,173 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             setActiveKey(line.key);
             return [...current, line];
         });
-        focusSearch();
+        if (options.returnFocus === 'quick') focusQuickEntry();
+        else focusSearch();
     };
 
-    const selectProduct = (product, unit = null) => {
+    const selectProduct = (product, unit = null, extraOptions = {}) => {
         if (product.type === 'variant' && product.variants?.length > 0) return setPicker({ type: 'variant', product });
         if (product.type === 'serial') return setPicker({ type: 'serial', product });
         if (product.type === 'weighed') return setPicker({ type: 'weight', product });
-        addLine(product, { unit });
+        addLine(product, { unit, ...extraOptions });
+    };
+
+    const resetQuickEntry = () => {
+        setQuickName('');
+        setQuickQty('1');
+        setQuickPrice('');
+        setQuickOpen(false);
+        setQuickHighlight(0);
+        focusQuickEntry();
+    };
+
+    const pickQuickProduct = (product) => {
+        const qty = Math.max(0.001, Number(quickQty) || 1);
+        selectProduct(product, null, { quantity: qty, returnFocus: 'quick' });
+        resetQuickEntry();
+    };
+
+    const addCustomOrMatchedLine = (e) => {
+        e?.preventDefault();
+        const label = quickName.trim();
+        if (!label) {
+            focusQuickEntry();
+            return;
+        }
+
+        if (quickPrice === '' && quickOpen && quickMatches.length > 0) {
+            const chosen = quickMatches[Math.min(quickHighlight, quickMatches.length - 1)];
+            if (chosen) {
+                pickQuickProduct(chosen);
+                return;
+            }
+        }
+
+        if (quickPrice === '') {
+            quickPriceRef.current?.focus();
+            quickPriceRef.current?.select();
+            return;
+        }
+
+        const qty = Math.max(0.001, Number(quickQty) || 1);
+        const unitPrice = Math.max(0, Number(quickPrice) || 0);
+        const line = {
+            key: uuid(),
+            product_id: null,
+            custom_name: label,
+            variant_id: null,
+            unit_id: null,
+            product_batch_id: null,
+            sold_unit_type: null,
+            name: { en: label, si: label, ta: label },
+            unit_name: 'pcs',
+            list_price: unitPrice,
+            price: unitPrice,
+            price_overridden: true,
+            quantity: qty,
+            discount: 0,
+            serials: [],
+            dosage_instruction_json: null,
+            note: '',
+            is_taxable: true,
+            send_to_kitchen: false,
+            kot_sent: 0,
+        };
+        setCart((current) => [...current, line]);
+        setActiveKey(line.key);
+        resetQuickEntry();
+    };
+
+    const handleTotalFocus = () => {
+        setTotalEditing(true);
+        setTotalDraft(totals.total > 0 ? String(totals.total) : '');
+        setTimeout(() => totalInputRef.current?.select(), 0);
+    };
+
+    const handleTotalChange = (rawValue) => {
+        setTotalDraft(rawValue);
+        const isExpressQuickCart = cart.length === 0 || (cart.length === 1 && cart[0].is_quick_total);
+        if (!isExpressQuickCart) return;
+
+        const val = round2(Math.max(0, Number(rawValue) || 0));
+        if (val <= 0) {
+            if (cart.length === 1 && cart[0].is_quick_total) setCart([]);
+            return;
+        }
+
+        const existing = cart[0];
+        const label = t('Counter Sale');
+        const expressLine = {
+            key: existing?.key ?? uuid(),
+            product_id: null,
+            custom_name: label,
+            is_quick_total: true,
+            variant_id: null,
+            unit_id: null,
+            product_batch_id: null,
+            sold_unit_type: null,
+            name: { en: label, si: label, ta: label },
+            unit_name: 'pcs',
+            list_price: val,
+            price: val,
+            price_overridden: true,
+            quantity: 1,
+            discount: 0,
+            serials: [],
+            dosage_instruction_json: null,
+            note: '',
+            is_taxable: true,
+            send_to_kitchen: false,
+            kot_sent: 0,
+        };
+        setCart([expressLine]);
+        setActiveKey(expressLine.key);
+    };
+
+    const commitTotalEdit = () => {
+        const wasEditing = totalEditing;
+        setTotalEditing(false);
+        if (!wasEditing) return;
+
+        const isRealCart = cart.length > 0 && !(cart.length === 1 && cart[0].is_quick_total);
+        if (!isRealCart || totalDraft.trim() === '') return;
+
+        const target = round2(Math.max(0, Number(totalDraft) || 0));
+        if (target <= totals.subtotal) {
+            setCartDiscount(round2(totals.subtotal - target));
+            setDiscountPin('');
+        } else {
+            setCartDiscount(0);
+            setDiscountPin('');
+            const extra = round2(target - totals.subtotal);
+            if (extra > 0) {
+                const label = t('Adjustment / Extra');
+                const adjLine = {
+                    key: uuid(),
+                    product_id: null,
+                    custom_name: label,
+                    variant_id: null,
+                    unit_id: null,
+                    product_batch_id: null,
+                    sold_unit_type: null,
+                    name: { en: label, si: label, ta: label },
+                    unit_name: 'pcs',
+                    list_price: extra,
+                    price: extra,
+                    price_overridden: true,
+                    quantity: 1,
+                    discount: 0,
+                    serials: [],
+                    dosage_instruction_json: null,
+                    note: '',
+                    is_taxable: true,
+                    send_to_kitchen: false,
+                    kot_sent: 0,
+                };
+                setCart((current) => [...current, adjLine]);
+                setActiveKey(adjLine.key);
+            }
+        }
     };
 
     const updateLine = (key, changes) => setCart((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
@@ -548,6 +743,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         setLinkedRepair(null);
         setLinkedRental(null);
         setLinkedGymMember(null);
+        setTotalEditing(false);
+        setTotalDraft('');
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
         focusSearch();
     };
@@ -726,14 +923,15 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         const payload = {
             idempotency_key: uuid(),
             items: cart.map((line) => ({
-                product_id: line.product_id,
+                product_id: line.product_id ?? null,
+                custom_name: line.custom_name ?? null,
                 variant_id: line.variant_id,
                 unit_id: line.unit_id,
                 product_batch_id: line.product_batch_id ?? null,
                 sold_unit_type: line.sold_unit_type ?? null,
                 dosage_instruction_json: line.dosage_instruction_json ?? null,
                 quantity: Number(line.quantity),
-                price: line.price_overridden ? Number(line.price) : null,
+                price: (line.price_overridden || !line.product_id) ? Number(line.price) : null,
                 discount: Number(line.discount || 0),
                 serials: line.serials?.length ? line.serials : null,
                 note: line.note || null,
@@ -956,6 +1154,9 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                 } else if (k === 'v') {
                     event.preventDefault();
                     toggleViewMode(viewMode === 'grid' ? 'table' : 'grid');
+                } else if (k === 'i') {
+                    event.preventDefault();
+                    focusQuickEntry();
                 } else if (k === 'n') {
                     event.preventDefault();
                     setCustomerModalOpen(true);
@@ -1405,6 +1606,14 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         </button>
                         <button
                             type="button"
+                            onClick={focusQuickEntry}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
+                        >
+                            <kbd className="font-mono text-[10px] font-bold">Alt+I</kbd>
+                            <span>{t('Type Invoice')}</span>
+                        </button>
+                        <button
+                            type="button"
                             onClick={reprintLastBill}
                             className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
                         >
@@ -1521,6 +1730,104 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                     </div>
                 </div>
 
+                {/* Direct Keyboard Invoice Entry (Catalog Autocomplete + Custom Line Item) */}
+                <form onSubmit={addCustomOrMatchedLine} className="border-b border-line bg-paper/75 px-3 py-2.5">
+                    <div className="relative">
+                        <input
+                            ref={quickNameRef}
+                            type="text"
+                            autoComplete="off"
+                            value={quickName}
+                            onFocus={() => quickName.trim() && setQuickOpen(true)}
+                            onBlur={() => setTimeout(() => setQuickOpen(false), 140)}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setQuickName(val);
+                                setQuickOpen(val.trim().length > 0);
+                                setQuickHighlight(0);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'ArrowDown' && quickMatches.length > 0) {
+                                    e.preventDefault();
+                                    setQuickOpen(true);
+                                    setQuickHighlight((i) => Math.min(quickMatches.length - 1, i + 1));
+                                } else if (e.key === 'ArrowUp' && quickMatches.length > 0) {
+                                    e.preventDefault();
+                                    setQuickHighlight((i) => Math.max(0, i - 1));
+                                } else if (e.key === 'Escape') {
+                                    setQuickOpen(false);
+                                }
+                            }}
+                            placeholder={t('Type item, barcode, or service…')}
+                            aria-label={t('Quick Invoice Entry')}
+                            className="h-9 w-full rounded-xl border border-line bg-white pl-3 pr-14 text-xs font-medium text-ink shadow-2xs outline-none transition placeholder:text-ink-soft focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                        />
+                        <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded bg-paper px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-ink-soft ring-1 ring-line">
+                            Alt+I
+                        </kbd>
+
+                        {quickOpen && quickMatches.length > 0 && (
+                            <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-line bg-white p-1 shadow-xl">
+                                {quickMatches.map((p, idx) => (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            pickQuickProduct(p);
+                                        }}
+                                        onMouseEnter={() => setQuickHighlight(idx)}
+                                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${idx === quickHighlight ? 'bg-brand-50 text-brand-800' : 'hover:bg-paper'}`}
+                                    >
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate font-semibold text-ink">
+                                                {isPharmacy && p.brand_name ? `${p.brand_name} ${p.strength || ''}` : tr(p.name)}
+                                            </div>
+                                            <div className="truncate text-[10.5px] text-ink-soft">
+                                                {p.sku || p.barcode || p.base_unit}
+                                                {p.track_stock ? ` · ${t('Stock')}: ${num(p.stock, 2)}` : ''}
+                                            </div>
+                                        </div>
+                                        <span className="tabular shrink-0 font-bold text-brand-700">{money(p.sell_price, currency)}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                        <input
+                            ref={quickQtyRef}
+                            type="number"
+                            min="0.001"
+                            step="any"
+                            value={quickQty}
+                            onChange={(e) => setQuickQty(e.target.value)}
+                            placeholder={t('Qty')}
+                            aria-label={t('Qty')}
+                            className="tabular h-8 w-16 shrink-0 rounded-lg border border-line bg-white px-2 text-center text-xs font-semibold text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                        />
+                        <input
+                            ref={quickPriceRef}
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={quickPrice}
+                            onChange={(e) => setQuickPrice(e.target.value)}
+                            placeholder={t('Price (LKR)')}
+                            aria-label={t('Price (LKR)')}
+                            className="tabular h-8 min-w-0 flex-1 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink outline-none placeholder:text-ink-soft focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                        />
+                        <button
+                            type="submit"
+                            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand-600 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-brand-700"
+                        >
+                            <span>+ {t('Add')}</span>
+                            <kbd className="rounded bg-white/20 px-1 py-0.5 font-mono text-[9px] font-bold">↵</kbd>
+                        </button>
+                    </div>
+                </form>
+
                 {/* Linked PC Quote, Repair Job, Vehicle Rental, or Gym Member Renewal Banner */}
                 {(linkedQuote || linkedRepair || linkedRental || linkedGymMember) && (
                     <div className="flex items-center justify-between gap-2 border-b border-brand-500/20 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
@@ -1560,7 +1867,10 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                 <ul className="flex-1 divide-y divide-line overflow-y-auto">
                     {cart.length === 0 && (
                         <li className="p-8 text-center text-sm text-ink-soft">
-                            {t(theme.emptyCart)}
+                            <div>{t(theme.emptyCart)}</div>
+                            <div className="mt-1.5 text-xs text-ink-soft/80">
+                                {t('Or type any item name & price above and press Enter.')}
+                            </div>
                         </li>
                     )}
                     {lines.map((line) => {
@@ -1578,6 +1888,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                                             <span className="truncate text-sm font-semibold" lang={locale}>
                                                 {line.brand_name ? `${line.brand_name} ${line.strength || ''}` : tr(line.name)}
                                             </span>
+                                            {!line.product_id && <Badge tone="brand">{t('Custom')}</Badge>}
                                             {line.drug_schedule === 'controlled' && <Badge tone="danger">CTRL</Badge>}
                                             {line.drug_schedule === 'rx' && <Badge tone="warn">Rx</Badge>}
                                         </div>
@@ -1849,9 +2160,37 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         {totals.vat > 0 && <TotalRow label={`${t('VAT')} ${tenant?.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.vat} muted />}
                         {totals.sscl > 0 && <TotalRow label={`SSCL ${tenant?.prices_include_tax ? `(${t('incl.')})` : ''}`} value={totals.sscl} muted />}
                     </dl>
-                    <div className="mt-2 flex items-baseline justify-between border-t border-line pt-2">
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
                         <span className="font-semibold">{t('Total')}</span>
-                        <span className="tabular text-2xl font-bold">{money(totals.total, currency)}</span>
+                        <label
+                            title={t('Click to type total')}
+                            className="flex cursor-text items-baseline gap-1 rounded-xl border border-transparent bg-paper/50 px-2.5 py-1 transition hover:border-line focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/20"
+                        >
+                            <span className="text-sm font-bold text-ink-soft">{currency}</span>
+                            <input
+                                ref={totalInputRef}
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={totalEditing ? totalDraft : Number(totals.total || 0).toFixed(2)}
+                                onFocus={handleTotalFocus}
+                                onChange={(e) => handleTotalChange(e.target.value)}
+                                onBlur={commitTotalEdit}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                    } else if (e.key === 'Escape') {
+                                        e.preventDefault();
+                                        setTotalEditing(false);
+                                        setTotalDraft('');
+                                        e.currentTarget.blur();
+                                    }
+                                }}
+                                aria-label={t('Total')}
+                                className="tabular w-36 bg-transparent text-right text-2xl font-bold text-ink outline-none"
+                            />
+                        </label>
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-1.5">

@@ -180,6 +180,13 @@ export function getPosShortcuts(industry = 'retail', features = []) {
             sensitive: false,
         },
         {
+            key: 'Alt + I',
+            label: 'Quick Invoice Entry',
+            description: 'Focus the inline Cart entry bar to type any item, qty & price right into the invoice.',
+            singlish: 'Cart eke kelinma keyboard eken item name + price type karala invoice hadanna.',
+            sensitive: false,
+        },
+        {
             key: 'Alt + ←',
             label: 'Go Back (Previous Screen)',
             description: 'Return to the previous page anywhere in the system (Alt + Left Arrow or Alt + Backspace).',
