@@ -29,6 +29,8 @@ class AuditLog extends Model
         'expense.deleted' => 'Expense Deleted',
         'shop.settings_updated' => 'Shop Settings Updated',
         'backup.downloaded' => 'Backup Downloaded',
+        'drawer.opened_no_sale' => 'No-Sale Cash Drawer Opened',
+        'sample_data.loaded' => 'Sample Data Loaded',
     ];
 
     /**

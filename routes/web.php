@@ -18,6 +18,7 @@ use App\Http\Controllers\Ops\KitchenController;
 use App\Http\Controllers\Ops\TableController;
 use App\Http\Controllers\Pharmacy\DoctorController;
 use App\Http\Controllers\Pharmacy\PrescriptionController;
+use App\Http\Controllers\Pos\CashierController;
 use App\Http\Controllers\Pos\CustomerController;
 use App\Http\Controllers\Pos\SaleController;
 use App\Http\Controllers\Pos\ShiftController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\Settings\SampleDataController;
 use App\Http\Controllers\Settings\ShopController;
 use App\Http\Controllers\Settings\UserController;
 use App\Http\Controllers\TranslationController;
+use App\Http\Controllers\Vehicle\VehicleRentalController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -41,9 +43,11 @@ Route::post('/locale', [PreferenceController::class, 'locale'])->name('locale.up
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
-    Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
-    Route::post('/register', [RegisterShopController::class, 'store']);
 });
+
+// Available to both guests and authenticated owners (+ Create Shop button).
+Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
+Route::post('/register', [RegisterShopController::class, 'store']);
 
 Route::match(['get', 'post'], '/logout', [LoginController::class, 'destroy'])->name('logout');
 
@@ -55,6 +59,11 @@ Route::middleware('auth')->group(function () {
     Route::prefix('pos')->name('pos.')->group(function () {
         Route::get('/', [TerminalController::class, 'show'])->name('terminal');
         Route::get('/catalog', [TerminalController::class, 'catalog'])->name('catalog');
+        Route::get('/last-sale', [TerminalController::class, 'lastSale'])->name('last-sale');
+        Route::post('/drawer', [TerminalController::class, 'openDrawer'])->name('drawer');
+        Route::post('/unlock', [TerminalController::class, 'unlock'])->name('unlock');
+        Route::post('/customers/quick', [TerminalController::class, 'quickCustomer'])->name('customers.quick');
+        Route::get('/cashiers', [CashierController::class, 'index'])->name('cashiers.index');
         Route::get('/medicines/{product}/substitutes', [TerminalController::class, 'substitutes'])->name('medicines.substitutes');
         Route::post('/prescriptions/upload', [PrescriptionController::class, 'uploadImage'])->name('prescriptions.upload');
         Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
@@ -101,6 +110,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/warranties', [WarrantyController::class, 'index'])->name('warranties.index');
         Route::post('/warranties', [WarrantyController::class, 'store'])->name('warranties.store');
         Route::put('/warranties/{claim}', [WarrantyController::class, 'update'])->name('warranties.update');
+    });
+
+    /* ---------------- Vehicle Fleet & Rental module ---------------- */
+    Route::prefix('vehicle')->name('vehicle.')->middleware('feature:vehicle_rental')->group(function () {
+        Route::get('/rentals', [VehicleRentalController::class, 'index'])->name('rentals.index');
+        Route::post('/fleet', [VehicleRentalController::class, 'storeVehicle'])->name('fleet.store');
+        Route::put('/fleet/{vehicle}', [VehicleRentalController::class, 'updateVehicle'])->name('fleet.update');
+        Route::post('/rentals', [VehicleRentalController::class, 'storeRental'])->name('rentals.store');
+        Route::post('/rentals/{rental}/return', [VehicleRentalController::class, 'returnRental'])->name('rentals.return');
+        Route::post('/rentals/{rental}/cancel', [VehicleRentalController::class, 'cancelRental'])->name('rentals.cancel');
     });
 
     /* ---------------- Catalog & Inventory module ---------------- */

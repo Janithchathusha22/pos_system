@@ -4,7 +4,7 @@ import { Button, Field, Input } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 
-const INDUSTRY_ORDER = ['computer', 'pharmacy', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
+const INDUSTRY_ORDER = ['computer', 'pharmacy', 'vehicle', 'agriculture', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
 
 const INDUSTRY_META = {
     computer: {
@@ -106,6 +106,28 @@ const INDUSTRY_META = {
         placeholder: 'e.g. Galle Builders Hardware',
         defaultTitle: 'GALLE BUILDERS HARDWARE',
     },
+    agriculture: {
+        badge: 'Agro & Seeds',
+        gradient: 'from-green-600 to-emerald-700',
+        softBg: 'bg-green-50 text-green-700 ring-green-600/20',
+        activeCard: 'border-green-600 bg-gradient-to-br from-green-50/85 via-white to-emerald-50/50 ring-2 ring-green-600/25 shadow-[0_14px_34px_-14px_rgba(22,163,74,0.35)]',
+        dot: 'bg-green-600',
+        tagline: 'Fertilizer 50kg/kg units, agro-chemical expiry & farmer khata.',
+        highlights: ['50kg Bag / Loose Kg', 'Agro Expiry (FEFO)', 'Farmer Credit & Wholesale'],
+        placeholder: 'e.g. Rajarata Agro & Fertilizer Center',
+        defaultTitle: 'RAJARATA AGRO & FERTILIZER',
+    },
+    vehicle: {
+        badge: 'Auto & Rentals',
+        gradient: 'from-sky-600 to-indigo-700',
+        softBg: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+        activeCard: 'border-sky-600 bg-gradient-to-br from-sky-50/85 via-white to-indigo-50/50 ring-2 ring-sky-600/25 shadow-[0_14px_34px_-14px_rgba(2,132,199,0.35)]',
+        dot: 'bg-sky-600',
+        tagline: 'Vehicle rent-a-car fleet, daily/KM billing, spare parts & warranties.',
+        highlights: ['Vehicle Rental Fleet', 'Odometer & Deposits', 'Parts S/N & Wholesale'],
+        placeholder: 'e.g. Lanka Auto Parts & Rent-a-Car',
+        defaultTitle: 'LANKA AUTO & RENT-A-CAR',
+    },
 };
 
 function IndustryIcon({ type, active }) {
@@ -162,6 +184,20 @@ function IndustryIcon({ type, active }) {
             return (
                 <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8 4l4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4 5-4z" />
+                </svg>
+            );
+        case 'agriculture':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 21V9m0 0C12 5 8 3 4 4c0 4 3 7 8 5zm0 3c0-4 4-6 8-5 0 4-3 7-8 5z" />
+                </svg>
+            );
+        case 'vehicle':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 17h14M4 13l2-5a2 2 0 0 1 1.9-1.3h8.2A2 2 0 0 1 18 8l2 5v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4z" />
+                    <circle cx="7.5" cy="13.5" r="1" fill="currentColor" />
+                    <circle cx="16.5" cy="13.5" r="1" fill="currentColor" />
                 </svg>
             );
         default:
@@ -261,6 +297,38 @@ function LiveIndustryReceiptBody({ industry, locale }) {
                         <span className="tabular">3,480.00</span>
                     </div>
                     <div className="text-[10px] text-ink-soft">Contractor Wholesale Tier Applied</div>
+                </div>
+            );
+        case 'agriculture':
+            return (
+                <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between font-bold">
+                        <span>Urea Fertilizer (50kg Bag × 2)</span>
+                        <span className="tabular">19,600.00</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>F1 Hybrid Chilli Seeds (Batch EXP 2027)</span>
+                        <span className="tabular">1,850.00</span>
+                    </div>
+                    <div className="mt-1.5 rounded-lg bg-green-50 px-2 py-1 font-sans text-[10px] font-bold text-green-700 ring-1 ring-green-600/20">
+                        🌾 FEFO Expiry Checked · Farmer Khata Active
+                    </div>
+                </div>
+            );
+        case 'vehicle':
+            return (
+                <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between font-bold">
+                        <span>Rent: Toyota Aqua (WP CAB-4582 · 3d)</span>
+                        <span className="tabular">28,500.00</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>Exide 12V Battery (S/N EX-88412)</span>
+                        <span className="tabular">32,000.00</span>
+                    </div>
+                    <div className="mt-1.5 rounded-lg bg-sky-50 px-2 py-1 font-sans text-[10px] font-bold text-sky-700 ring-1 ring-sky-600/20">
+                        🚗 Rental Contract RNT-00012 · 24M Battery Warranty
+                    </div>
                 </div>
             );
         default:
@@ -462,7 +530,14 @@ export default function Register({ industries, featureLabels }) {
                                     {orderedIndustries.map((key) => {
                                         const meta = INDUSTRY_META[key] ?? INDUSTRY_META.hardware;
                                         const active = form.data.industry === key;
-                                        const label = key === 'computer' ? t('Computer Shop') : t(key);
+                                        const label =
+                                            key === 'computer'
+                                                ? t('Computer Shop')
+                                                : key === 'agriculture'
+                                                  ? t('Agriculture Shop')
+                                                  : key === 'vehicle'
+                                                    ? t('Vehicle Shop & Rental')
+                                                    : t(key);
 
                                         return (
                                             <button

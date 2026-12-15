@@ -8,6 +8,7 @@ import AppLayout from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 import { loadCatalog, pendingCount, queueSale, syncPendingSales } from '../../lib/offline';
 import { getIndustryTheme } from '../../lib/industryTheme';
+import { getPosShortcuts } from '../../lib/posShortcuts';
 import { api, firstError, money, num, parseWeighedBarcode, round2, uuid } from '../../lib/util';
 import { buildSaleWhatsAppUrl } from '../../lib/whatsapp';
 
@@ -128,7 +129,7 @@ export function computeTotals(tenant, lines, cartDiscount, applyServiceCharge) {
     return { subtotal, discount: round2(discount), service_charge: serviceCharge, vat, sscl, total: round2(total) };
 }
 
-export default function Terminal({ shift, table, quote = null, repair = null, serviceProductId = null }) {
+export default function Terminal({ shift, table, quote = null, repair = null, rental = null, serviceProductId = null }) {
     const { t, tr, locale } = useT();
     const { tenant, branch, auth, translations } = usePage().props;
     const features = tenant?.features ?? [];
@@ -149,11 +150,13 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
     const [pending, setPending] = useState(0);
     const [search, setSearch] = useState('');
+    const [qtyMultiplier, setQtyMultiplier] = useState(1);
     const [category, setCategory] = useState(null);
     const [cart, setCart] = useState(() => (table?.open_order?.items ?? []).map((item) => ({ ...item, key: item.key ?? uuid() })));
     const [activeKey, setActiveKey] = useState(null);
     const [linkedQuote, setLinkedQuote] = useState(quote);
     const [linkedRepair, setLinkedRepair] = useState(repair);
+    const [linkedRental, setLinkedRental] = useState(rental);
     const [customerId, setCustomerId] = useState('');
     const [cartDiscount, setCartDiscount] = useState(0);
     const [discountPin, setDiscountPin] = useState('');
@@ -168,12 +171,22 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     const [rxData, setRxData] = useState({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
     const [dosageLineKey, setDosageLineKey] = useState(null);
     const [substituteModal, setSubstituteModal] = useState(null);
+    const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
+    const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+    const [customerModalOpen, setCustomerModalOpen] = useState(false);
+    const [quickCust, setQuickCust] = useState({ name: '', phone: '', credit_limit: '' });
+    const [quickCustBusy, setQuickCustBusy] = useState(false);
+    const [screenLocked, setScreenLocked] = useState(false);
+    const [lockPin, setLockPin] = useState('');
+    const [lockError, setLockError] = useState('');
+    const [lockBusy, setLockBusy] = useState(false);
     const [receipt, setReceipt] = useState(null);
     const [waPhone, setWaPhone] = useState('');
     const [printMode, setPrintMode] = useState('receipt');
     const [labelLocale, setLabelLocale] = useState(locale);
     const [message, setMessage] = useState(null);
     const searchRef = useRef(null);
+    const billDiscountRef = useRef(null);
 
     const focusSearch = useCallback(() => setTimeout(() => searchRef.current?.focus(), 0), []);
     const notify = useCallback((text, tone = 'error') => {
@@ -232,7 +245,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
     /* ---------------- 1-click load of PC Quote / Repair Job into cart ---------------- */
     const importedRef = useRef(false);
     useEffect(() => {
-        if (importedRef.current || (!quote && !repair) || catalog.products.length === 0) return;
+        if (importedRef.current || (!quote && !repair && !rental) || catalog.products.length === 0) return;
         importedRef.current = true;
         const byId = new Map(catalog.products.map((p) => [p.id, p]));
         const serviceProduct = serviceProductId ? byId.get(serviceProductId) : null;
@@ -296,9 +309,17 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             if (repair.customer_id) setCustomerId(String(repair.customer_id));
             if (line) notify(t('Repair job :no loaded (advance deducted).', { no: repair.job_no }), 'ok');
         }
+        if (rental) {
+            const due = Math.max(0, Number(rental.total_amount || 0) - Number(rental.advance_paid || 0));
+            const line = serviceLine(`Rental ${rental.rental_no} · ${rental.vehicle_label} (${rental.rental_days}d)`, due);
+            if (line) next.push(line);
+            else notify(t('Add a "service" type product to bill vehicle rentals.'));
+            if (rental.customer_id) setCustomerId(String(rental.customer_id));
+            if (line) notify(t('Vehicle rental :no loaded (advance deducted).', { no: rental.rental_no }), 'ok');
+        }
         if (next.length) setCart((current) => [...current, ...next]);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [catalog.products, quote, repair, serviceProductId]);
+    }, [catalog.products, quote, repair, rental, serviceProductId]);
     const customer = useMemo(() => catalog.customers.find((c) => String(c.id) === String(customerId)), [catalog.customers, customerId]);
 
     const visibleProducts = useMemo(() => {
@@ -407,6 +428,10 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             }
         }
 
+        const useMult = product.type !== 'serial' && product.type !== 'weighed' && qtyMultiplier > 1 ? qtyMultiplier : 1;
+        const effectiveQty = round2((options.quantity ?? 1) * useMult);
+        if (useMult > 1) setQtyMultiplier(1);
+
         setCart((current) => {
             const match = current.find(
                 (line) =>
@@ -420,11 +445,11 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                 setActiveKey(match.key);
                 return current.map((line) =>
                     line.key === match.key
-                        ? { ...line, quantity: round2(line.quantity + (options.quantity ?? 1)), serials: [...(line.serials ?? []), ...(options.serials ?? [])] }
+                        ? { ...line, quantity: round2(line.quantity + effectiveQty), serials: [...(line.serials ?? []), ...(options.serials ?? [])] }
                         : line,
                 );
             }
-            const line = lineFrom(product, options);
+            const line = lineFrom(product, { ...options, quantity: effectiveQty });
             setActiveKey(line.key);
             return [...current, line];
         });
@@ -508,6 +533,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
         setActiveKey(null);
         setLinkedQuote(null);
         setLinkedRepair(null);
+        setLinkedRental(null);
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
         focusSearch();
     };
@@ -556,25 +582,123 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
 
     /* ---------------- initiate pay (with Discount PIN & Rx / Controlled Drug gate) ---------------- */
 
-    const initiatePayment = () => {
-        if (!cart.length) return;
+    const passesBillingGates = () => {
+        if (!cart.length) return false;
         if (needsManagerDiscountPin && !discountPin.trim()) {
             setPinModalOpen(true);
-            return;
+            return false;
         }
         if (cartNeedsRx) {
             const hasDoctor = Boolean(rxData.doctor_id || rxData.doctor_name_manual?.trim());
             const hasSlmc = Boolean(rxData.slmc_no?.trim());
             if (cartHasControlled && (!customerId || !hasDoctor || !hasSlmc)) {
                 setRxModalOpen(true);
-                return;
+                return false;
             }
             if (!hasDoctor && !customerId) {
                 setRxModalOpen(true);
-                return;
+                return false;
             }
         }
+        return true;
+    };
+
+    const initiatePayment = () => {
+        if (!passesBillingGates()) return;
         setPaying(true);
+    };
+
+    const quickCashPay = () => {
+        if (!passesBillingGates()) return;
+        checkout([{ method: 'cash', amount: totals.total, reference: 'quick-cash-f10' }]);
+    };
+
+    const applyPriceTier = (tier) => {
+        setPriceTier(tier);
+        setCart((current) =>
+            current.map((line) => {
+                const prod = productsById.get(line.product_id);
+                if (!prod || line.unit_id || line.variant_id || !(Number(prod.wholesale_price) > 0)) return line;
+                const nextPrice = tier === 'wholesale' ? Number(prod.wholesale_price) : Number(prod.sell_price);
+                return {
+                    ...line,
+                    list_price: nextPrice,
+                    price: nextPrice,
+                    price_overridden: tier === 'wholesale',
+                };
+            }),
+        );
+    };
+
+    const reprintLastBill = async () => {
+        try {
+            const data = await api('/pos/last-sale');
+            if (data?.receipt) {
+                setReceipt(data.receipt);
+                setWaPhone(data.receipt.customer?.phone ?? '');
+                setPrintMode('receipt');
+            }
+        } catch (error) {
+            notify(firstError(error));
+        }
+    };
+
+    const openCashDrawer = async () => {
+        try {
+            await api('/pos/drawer', { method: 'POST', body: {} });
+            notify(t('Cash drawer opened (logged in audit trail).'), 'ok');
+        } catch (error) {
+            notify(firstError(error));
+        }
+    };
+
+    const submitUnlock = async (e) => {
+        e.preventDefault();
+        if (!lockPin.trim() || lockBusy) return;
+        setLockBusy(true);
+        setLockError('');
+        try {
+            const data = await api('/pos/unlock', { method: 'POST', body: { pin: lockPin } });
+            setScreenLocked(false);
+            setLockPin('');
+            notify(`${t('Unlocked by')} ${data.unlocked_by}`, 'ok');
+            focusSearch();
+        } catch (error) {
+            setLockError(firstError(error));
+        } finally {
+            setLockBusy(false);
+        }
+    };
+
+    const submitQuickCustomer = async (e) => {
+        e.preventDefault();
+        if (!quickCust.name.trim() || quickCustBusy) return;
+        setQuickCustBusy(true);
+        try {
+            const data = await api('/pos/customers/quick', {
+                method: 'POST',
+                body: {
+                    name: quickCust.name.trim(),
+                    phone: quickCust.phone.trim() || null,
+                    credit_limit: quickCust.credit_limit ? Number(quickCust.credit_limit) : 0,
+                },
+            });
+            if (data?.customer) {
+                setCatalog((prev) => ({
+                    ...prev,
+                    customers: [...prev.customers, data.customer].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+                }));
+                setCustomerId(String(data.customer.id));
+                setCustomerModalOpen(false);
+                setQuickCust({ name: '', phone: '', credit_limit: '' });
+                notify(t('Customer added & selected.'), 'ok');
+                focusSearch();
+            }
+        } catch (error) {
+            notify(firstError(error));
+        } finally {
+            setQuickCustBusy(false);
+        }
     };
 
     /* ---------------- checkout ---------------- */
@@ -605,6 +729,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             restaurant_table_id: table?.id ?? null,
             pc_build_quote_id: linkedQuote?.id ?? null,
             repair_job_id: linkedRepair?.id ?? null,
+            vehicle_rental_id: linkedRental?.id ?? null,
             service_charge: serviceChargeOn,
             locale,
         };
@@ -656,30 +781,215 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
         }
     };
 
-    /* ---------------- keyboard shortcuts (F2 Search, F4 Hold, F8 Pay, Esc Close) ---------------- */
+    /* ---------------- Pro Cashier Keyboard Shortcuts (Browser-Safe: F5 & F11 Untouched) ---------------- */
+
+    const shortcutsCatalog = useMemo(() => getPosShortcuts(tenant?.industry, tenant?.features), [tenant?.industry, tenant?.features]);
+
+    const focusLineField = (lineKey, attr) => {
+        setTimeout(() => {
+            const el = document.querySelector(`[${attr}="${lineKey}"]`);
+            if (el) {
+                el.focus();
+                if (typeof el.select === 'function') el.select();
+            }
+        }, 20);
+    };
 
     useEffect(() => {
         const onKey = (event) => {
+            // Do not hijack browser refresh (F5), fullscreen (F11), or Ctrl+W/R/T/P/N
+            if (event.key === 'F5' || event.key === 'F11' || event.ctrlKey || event.metaKey) return;
+
+            // Lock Screen strictly blocks all billing shortcuts until valid PIN is entered
+            if (screenLocked) return;
+
+            const target = event.target;
+            const tag = target?.tagName?.toLowerCase();
+            const isTextInput = tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable;
+            const anyModalOpen = Boolean(
+                shortcutModalOpen ||
+                clearConfirmOpen ||
+                customerModalOpen ||
+                picker ||
+                paying ||
+                receipt ||
+                rxModalOpen ||
+                pinModalOpen ||
+                allergyWarning ||
+                dosageLineKey ||
+                substituteModal
+            );
+
             if (event.key === 'Escape') {
-                setPicker(null);
-                setPaying(false);
-                setRxModalOpen(false);
-                setPinModalOpen(false);
-                setAllergyWarning(null);
-                setDosageLineKey(null);
-                setSubstituteModal(null);
+                if (anyModalOpen) {
+                    event.preventDefault();
+                    setShortcutModalOpen(false);
+                    setClearConfirmOpen(false);
+                    setCustomerModalOpen(false);
+                    setPicker(null);
+                    setPaying(false);
+                    setRxModalOpen(false);
+                    setPinModalOpen(false);
+                    setAllergyWarning(null);
+                    setDosageLineKey(null);
+                    setSubstituteModal(null);
+                    setReceipt(null);
+                    focusSearch();
+                    return;
+                }
+                if (search || qtyMultiplier > 1) {
+                    event.preventDefault();
+                    setSearch('');
+                    setQtyMultiplier(1);
+                    focusSearch();
+                }
                 return;
             }
-            if (picker || receipt || rxModalOpen || pinModalOpen || allergyWarning || dosageLineKey || substituteModal) return;
+
+            // F1 toggles Shortcut Cheat Sheet even over search/modals (except Lock Screen)
+            if (event.key === 'F1') {
+                event.preventDefault();
+                setShortcutModalOpen((open) => !open);
+                return;
+            }
+
+            if (anyModalOpen) return;
+
+            // Core Function Keys
             if (event.key === 'F2') {
                 event.preventDefault();
                 searchRef.current?.focus();
-            } else if (event.key === 'F4') {
+                searchRef.current?.select();
+                return;
+            }
+            if (event.key === 'F3') {
+                event.preventDefault();
+                if (has('tables')) router.visit('/ops/tables');
+                else setCustomerModalOpen(true);
+                return;
+            }
+            if (event.key === 'F4') {
+                event.preventDefault();
+                const targetLine = cart.find((l) => l.key === activeKey) ?? cart[cart.length - 1];
+                if (targetLine) {
+                    setActiveKey(targetLine.key);
+                    focusLineField(targetLine.key, 'data-line-qty');
+                }
+                return;
+            }
+            if (event.key === 'F6') {
+                event.preventDefault();
+                const targetLine = cart.find((l) => l.key === activeKey) ?? cart[cart.length - 1];
+                if (targetLine) {
+                    setActiveKey(targetLine.key);
+                    focusLineField(targetLine.key, 'data-line-disc');
+                }
+                return;
+            }
+            if (event.key === 'F7') {
+                event.preventDefault();
+                billDiscountRef.current?.focus();
+                billDiscountRef.current?.select();
+                return;
+            }
+            if (event.key === 'F8') {
                 event.preventDefault();
                 holdCart();
-            } else if (event.key === 'F8') {
+                return;
+            }
+            if (event.key === 'F9') {
+                event.preventDefault();
+                if (table) sendKot();
+                else setPicker({ type: 'held' });
+                return;
+            }
+            if (event.key === 'F10') {
+                event.preventDefault();
+                quickCashPay();
+                return;
+            }
+            if (event.key === 'F12') {
                 event.preventDefault();
                 initiatePayment();
+                return;
+            }
+
+            // Sensitive & Admin Alt + Key Combos
+            if (event.altKey) {
+                const k = event.key.toLowerCase();
+                if (k === 'c') {
+                    event.preventDefault();
+                    if (cart.length > 0) setClearConfirmOpen(true);
+                } else if (k === 'r') {
+                    event.preventDefault();
+                    router.visit('/pos/sales');
+                } else if (k === 'p') {
+                    event.preventDefault();
+                    reprintLastBill();
+                } else if (k === 'd') {
+                    event.preventDefault();
+                    openCashDrawer();
+                } else if (k === 'l') {
+                    event.preventDefault();
+                    setLockPin('');
+                    setLockError('');
+                    setScreenLocked(true);
+                } else if (k === 'v') {
+                    event.preventDefault();
+                    toggleViewMode(viewMode === 'grid' ? 'table' : 'grid');
+                } else if (k === 'n') {
+                    event.preventDefault();
+                    setCustomerModalOpen(true);
+                } else if (k === 'w' && hasWholesale) {
+                    event.preventDefault();
+                    applyPriceTier(priceTier === 'retail' ? 'wholesale' : 'retail');
+                } else if (k === 'b' && isPharmacy) {
+                    event.preventDefault();
+                    const targetLine = cart.find((l) => l.key === activeKey) ?? cart[cart.length - 1];
+                    if (targetLine) {
+                        setActiveKey(targetLine.key);
+                        focusLineField(targetLine.key, 'data-line-batch');
+                    }
+                } else if (k === 'g' && isPharmacy) {
+                    event.preventDefault();
+                    const targetLine = cart.find((l) => l.key === activeKey) ?? cart[cart.length - 1];
+                    const prod = targetLine ? productsById.get(targetLine.product_id) : visibleProducts[0];
+                    if (prod?.generic_name) openSubstitutes(prod);
+                } else if (k === 'x' && isPharmacy) {
+                    event.preventDefault();
+                    setRxModalOpen(true);
+                }
+                return;
+            }
+
+            // Single-key Cart Navigation & Numpad (+/- / Arrows / Delete) — blocked while typing inside inputs
+            if (isTextInput || cart.length === 0) return;
+
+            const currentIdx = cart.findIndex((l) => l.key === activeKey);
+            const activeLine = currentIdx >= 0 ? cart[currentIdx] : cart[cart.length - 1];
+            const activeProduct = activeLine ? productsById.get(activeLine.product_id) : null;
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                const nextIdx = currentIdx < 0 ? 0 : Math.min(cart.length - 1, currentIdx + 1);
+                setActiveKey(cart[nextIdx].key);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                const prevIdx = currentIdx <= 0 ? 0 : currentIdx - 1;
+                setActiveKey(cart[prevIdx].key);
+            } else if (event.key === 'Delete' && activeLine) {
+                event.preventDefault();
+                removeLine(activeLine.key);
+            } else if ((event.key === '+' || event.code === 'NumpadAdd' || event.key === '=') && activeLine && activeProduct?.type !== 'serial') {
+                event.preventDefault();
+                setActiveKey(activeLine.key);
+                updateLine(activeLine.key, { quantity: round2(Number(activeLine.quantity || 0) + 1) });
+            } else if ((event.key === '-' || event.code === 'NumpadSubtract') && activeLine && activeProduct?.type !== 'serial') {
+                event.preventDefault();
+                setActiveKey(activeLine.key);
+                const nextQty = round2(Number(activeLine.quantity || 0) - 1);
+                if (nextQty <= 0) removeLine(activeLine.key);
+                else updateLine(activeLine.key, { quantity: nextQty });
             }
         };
         window.addEventListener('keydown', onKey);
@@ -699,44 +1009,52 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
             <section className="flex min-h-0 flex-1 flex-col border-line lg:border-r">
                 <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface p-3">
                     <form
-                        className="flex-1"
+                        className="flex flex-1 items-center gap-2"
                         onSubmit={(event) => {
                             event.preventDefault();
                             handleScan(search);
                             setSearch('');
                         }}
                     >
+                        {qtyMultiplier > 1 && (
+                            <span className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl border border-saffron-500/40 bg-saffron-100 px-3 text-sm font-extrabold text-saffron-700">
+                                <span>×{qtyMultiplier}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setQtyMultiplier(1)}
+                                    className="rounded px-1 text-xs hover:bg-saffron-500/20"
+                                    title="Esc"
+                                >
+                                    ✕
+                                </button>
+                            </span>
+                        )}
                         <Input
                             ref={searchRef}
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={t(theme.searchPlaceholder)}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                const match = val.match(/^(\d{1,3})\*$/);
+                                if (match) {
+                                    const mult = Math.max(1, Math.min(999, parseInt(match[1], 10)));
+                                    setQtyMultiplier(mult);
+                                    setSearch('');
+                                    return;
+                                }
+                                setSearch(val);
+                            }}
+                            placeholder={`${t(theme.searchPlaceholder)} · 5* Qty`}
                             className="h-12 text-base"
                             aria-label={t('Search')}
                         />
                     </form>
                     {hasWholesale && (
-                        <div className="inline-flex h-12 items-center rounded-xl border border-line bg-paper p-1" role="group" aria-label="Price tier">
+                        <div className="inline-flex h-12 items-center rounded-xl border border-line bg-paper p-1" role="group" aria-label="Price tier" title="Alt + W">
                             {['retail', 'wholesale'].map((tier) => (
                                 <button
                                     key={tier}
                                     type="button"
-                                    onClick={() => {
-                                        setPriceTier(tier);
-                                        setCart((current) =>
-                                            current.map((line) => {
-                                                const prod = productsById.get(line.product_id);
-                                                if (!prod || line.unit_id || line.variant_id || !(Number(prod.wholesale_price) > 0)) return line;
-                                                const nextPrice = tier === 'wholesale' ? Number(prod.wholesale_price) : Number(prod.sell_price);
-                                                return {
-                                                    ...line,
-                                                    list_price: nextPrice,
-                                                    price: nextPrice,
-                                                    price_overridden: tier === 'wholesale',
-                                                };
-                                            }),
-                                        );
-                                    }}
+                                    onClick={() => applyPriceTier(tier)}
                                     className={`rounded-lg px-2.5 py-1.5 text-xs font-bold capitalize transition ${
                                         priceTier === tier ? 'bg-slate-900 text-white shadow-xs' : 'text-ink-soft hover:text-ink'
                                     }`}
@@ -1047,15 +1365,77 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                     </div>
                 )}
 
-                {/* Bottom Cashier Keyboard Shortcut Bar */}
-                <div className="hidden items-center justify-between border-t border-line bg-surface/90 px-4 py-1.5 text-[11px] text-ink-soft sm:flex">
-                    <div className="flex items-center gap-3">
-                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F2</kbd> {t('Search')}</span>
-                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F4</kbd> {t('Hold')}</span>
-                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">F8</kbd> {t('Pay')}</span>
-                        <span><kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> {t('Close')}</span>
+                {/* Bottom Pro Cashier Keyboard Shortcut & Counter Action Bar */}
+                <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/95 px-3 py-1.5 text-[11px] text-ink-soft sm:flex">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => setShortcutModalOpen(true)}
+                            className="inline-flex items-center gap-1 rounded-md border border-brand-500/30 bg-brand-50 px-2 py-0.5 font-semibold text-brand-700 hover:bg-brand-100"
+                        >
+                            <kbd className="font-mono text-[10px] font-extrabold">F1</kbd>
+                            <span>{t('Shortcuts')}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => searchRef.current?.focus()}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
+                        >
+                            <kbd className="font-mono text-[10px] font-bold">F2</kbd>
+                            <span>{t('Search')}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={reprintLastBill}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
+                        >
+                            <kbd className="font-mono text-[10px] font-bold">Alt+P</kbd>
+                            <span>{t('Reprint')}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openCashDrawer}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
+                        >
+                            <kbd className="font-mono text-[10px] font-bold">Alt+D</kbd>
+                            <span>{t('Drawer')}</span>
+                        </button>
+                        <Link
+                            href="/pos/sales"
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 font-medium text-ink hover:bg-white"
+                        >
+                            <kbd className="font-mono text-[10px] font-bold">Alt+R</kbd>
+                            <span>{t('Returns')}</span>
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setLockPin('');
+                                setLockError('');
+                                setScreenLocked(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-danger-600/25 bg-danger-50/70 px-2 py-0.5 font-semibold text-danger-600 hover:bg-danger-50"
+                        >
+                            <kbd className="font-mono text-[10px] font-extrabold">Alt+L</kbd>
+                            <span>{t('Lock')}</span>
+                        </button>
+                        {isPharmacy && (
+                            <button
+                                type="button"
+                                onClick={() => setRxModalOpen(true)}
+                                className="inline-flex items-center gap-1 rounded-md border border-saffron-500/30 bg-saffron-100 px-2 py-0.5 font-semibold text-saffron-700"
+                            >
+                                <kbd className="font-mono text-[10px] font-extrabold">Alt+X</kbd>
+                                <span>Rx</span>
+                            </button>
+                        )}
                     </div>
-                    <span className="font-semibold text-ink">{theme.icon} {t(theme.label)}</span>
+                    <div className="flex items-center gap-2">
+                        <Link href="/pos/cashiers" className="text-[11px] font-semibold text-brand-700 hover:underline">
+                            {t('Cashier Hub')} →
+                        </Link>
+                        <span className="font-semibold text-ink">{theme.icon} {t(theme.label)}</span>
+                    </div>
                 </div>
             </section>
 
@@ -1093,29 +1473,43 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                             )}
                         </div>
                     )}
-                    <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 w-44 text-xs" aria-label={t('Patient')}>
-                        <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
-                        {catalog.customers.map((c) => (
-                            <option key={c.id} value={c.id}>
-                                {c.name} {c.phone ? `(${c.phone})` : ''}
-                            </option>
-                        ))}
-                    </Select>
+                    <div className="flex items-center gap-1.5">
+                        <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 w-40 text-xs" aria-label={t('Patient')}>
+                            <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
+                            {catalog.customers.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name} {c.phone ? `(${c.phone})` : ''}
+                                </option>
+                            ))}
+                        </Select>
+                        <button
+                            type="button"
+                            onClick={() => setCustomerModalOpen(true)}
+                            title={t('Select / Quick-Add Customer (F3)')}
+                            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-line bg-paper px-2 text-xs font-bold text-ink hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700"
+                        >
+                            <span>+</span>
+                            <kbd className="rounded bg-white px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F3</kbd>
+                        </button>
+                    </div>
                 </div>
 
-                {/* Linked PC Quote or Repair Job Banner */}
-                {(linkedQuote || linkedRepair) && (
+                {/* Linked PC Quote, Repair Job, or Vehicle Rental Banner */}
+                {(linkedQuote || linkedRepair || linkedRental) && (
                     <div className="flex items-center justify-between gap-2 border-b border-brand-500/20 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
                         <span className="truncate">
                             {linkedQuote
                                 ? `🖥 ${t('PC Quote')}: ${linkedQuote.quote_no} (${linkedQuote.build_title})`
-                                : `🔧 ${t('Repair Job')}: ${linkedRepair.job_no} (${linkedRepair.device_brand_model})`}
+                                : linkedRepair
+                                  ? `🔧 ${t('Repair Job')}: ${linkedRepair.job_no} (${linkedRepair.device_brand_model})`
+                                  : `🚗 ${t('Vehicle Rental')}: ${linkedRental.rental_no} (${linkedRental.vehicle_label})`}
                         </span>
                         <button
                             type="button"
                             onClick={() => {
                                 setLinkedQuote(null);
                                 setLinkedRepair(null);
+                                setLinkedRental(null);
                             }}
                             className="shrink-0 rounded px-1.5 py-0.5 text-[11px] hover:bg-brand-100"
                             title={t('Unlink')}
@@ -1190,6 +1584,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                             <input
                                                 type="number"
                                                 min="1"
+                                                data-line-qty={line.key}
                                                 value={line.quantity}
                                                 onChange={(e) => updateLine(line.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
                                                 className="tabular h-7 w-full border-y border-line text-center text-xs font-semibold"
@@ -1225,6 +1620,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                         </select>
 
                                         <select
+                                            data-line-batch={line.key}
                                             className="col-span-4 h-7 rounded border border-line bg-surface px-1.5 text-[11px]"
                                             value={line.product_batch_id ?? ''}
                                             onChange={(e) => {
@@ -1260,6 +1656,31 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                     </div>
                                 )}
 
+                                {active && isPharmacy && product?.type === 'batch' && (
+                                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                        <Field label={t('Unit Price')}>
+                                            <Input
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                value={line.price}
+                                                onChange={(e) => updateLine(line.key, { price: e.target.value, price_overridden: true })}
+                                                className="h-8"
+                                            />
+                                        </Field>
+                                        <Field label={`${t('Line discount')} [F6]`}>
+                                            <Input
+                                                type="number"
+                                                min="0"
+                                                data-line-disc={line.key}
+                                                value={line.discount || ''}
+                                                onChange={(e) => updateLine(line.key, { discount: e.target.value })}
+                                                className="h-8"
+                                            />
+                                        </Field>
+                                    </div>
+                                )}
+
                                 {/* Fast 1-Tap Stepper for Cashiers (All non-pharmacy / non-serial items) */}
                                 {(!isPharmacy || product?.type !== 'batch') && product?.type !== 'serial' && (
                                     <div className="mt-2 flex items-center justify-between gap-2">
@@ -1279,6 +1700,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                                 type="number"
                                                 min="0"
                                                 step="any"
+                                                data-line-qty={line.key}
                                                 value={line.quantity}
                                                 onChange={(e) => updateLine(line.key, { quantity: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)) })}
                                                 className="tabular h-7 w-14 border-y border-line bg-white text-center text-xs font-bold"
@@ -1313,8 +1735,18 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                                 className="h-8"
                                             />
                                         </Field>
-                                        {has('multi_unit') && nonPharmaUnits.length > 1 ? (
-                                            <Field label={t('Unit')}>
+                                        <Field label={`${t('Line discount')} [F6]`}>
+                                            <Input
+                                                type="number"
+                                                min="0"
+                                                data-line-disc={line.key}
+                                                value={line.discount || ''}
+                                                onChange={(e) => updateLine(line.key, { discount: e.target.value })}
+                                                className="h-8"
+                                            />
+                                        </Field>
+                                        {has('multi_unit') && nonPharmaUnits.length > 1 && (
+                                            <Field label={t('Unit')} className="col-span-2">
                                                 <Select
                                                     className="h-8 text-xs"
                                                     value={line.unit_id ?? ''}
@@ -1338,10 +1770,6 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                                                     ))}
                                                 </Select>
                                             </Field>
-                                        ) : (
-                                            <Field label={t('Line discount')}>
-                                                <Input type="number" min="0" value={line.discount || ''} onChange={(e) => updateLine(line.key, { discount: e.target.value })} className="h-8" />
-                                            </Field>
                                         )}
                                     </div>
                                 )}
@@ -1356,12 +1784,14 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         <div className="flex items-center justify-between">
                             <dt className="flex items-center gap-1.5 text-ink-soft">
                                 <span>{t('Discount')}</span>
+                                <kbd className="rounded border border-line bg-paper px-1 py-0.5 font-mono text-[9px] font-bold text-ink-soft">F7</kbd>
                                 {needsManagerDiscountPin && (
                                     <Badge tone={discountPin ? 'brand' : 'warn'}>{discountPin ? 'PIN ✓' : '>5% PIN'}</Badge>
                                 )}
                             </dt>
                             <dd>
                                 <input
+                                    ref={billDiscountRef}
                                     type="number"
                                     min="0"
                                     value={cartDiscount || ''}
@@ -1395,19 +1825,20 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-2">
-                        <Button variant="secondary" size="sm" onClick={holdCart} disabled={!cart.length} title="F4">
-                            {t('Hold')} (F4)
+                        <Button variant="secondary" size="sm" onClick={holdCart} disabled={!cart.length} title="F8">
+                            {t('Hold')} <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F8</kbd>
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={() => setPicker({ type: 'held' })}>
-                            {t('Recall')} {held.length > 0 && <Badge tone="warn">{held.length}</Badge>}
+                        <Button variant="secondary" size="sm" onClick={() => setPicker({ type: 'held' })} title="F9">
+                            {t('Recall')} <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F9</kbd>
+                            {held.length > 0 && <Badge tone="warn" className="ml-1">{held.length}</Badge>}
                         </Button>
                         {table ? (
-                            <Button variant="secondary" size="sm" onClick={sendKot} disabled={!cart.length}>
-                                KOT
+                            <Button variant="secondary" size="sm" onClick={sendKot} disabled={!cart.length} title="F9">
+                                KOT <kbd className="ml-1 rounded bg-white/70 px-1 font-mono text-[10px] ring-1 ring-line">F9</kbd>
                             </Button>
                         ) : (
-                            <Button variant="ghost" size="sm" onClick={resetSale} disabled={!cart.length}>
-                                {t('Clear')}
+                            <Button variant="ghost" size="sm" onClick={() => setClearConfirmOpen(true)} disabled={!cart.length} title="Alt + C">
+                                {t('Clear')} <kbd className="ml-1 rounded bg-paper px-1 font-mono text-[10px] ring-1 ring-line">Alt+C</kbd>
                             </Button>
                         )}
                     </div>
@@ -1429,9 +1860,21 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                         </Button>
                     )}
 
-                    <Button variant="accent" size="lg" className="mt-2 w-full text-lg" disabled={!cart.length} onClick={initiatePayment} title="F8">
-                        {t('Pay')} (F8) · {money(totals.total, currency)}
-                    </Button>
+                    <div className="mt-2 grid grid-cols-12 gap-2">
+                        <Button
+                            variant="secondary"
+                            size="lg"
+                            className="col-span-5 border-brand-500/35 bg-brand-50 px-2 text-xs font-extrabold text-brand-700 hover:bg-brand-100"
+                            disabled={!cart.length}
+                            onClick={quickCashPay}
+                            title="F10 — Instant Exact Cash"
+                        >
+                            💵 {t('Quick Cash')} <kbd className="ml-1 rounded bg-white px-1 font-mono text-[10px] ring-1 ring-brand-500/30">F10</kbd>
+                        </Button>
+                        <Button variant="accent" size="lg" className="col-span-7 text-base" disabled={!cart.length} onClick={initiatePayment} title="F12">
+                            {t('Pay')} [F12] · {money(totals.total, currency)}
+                        </Button>
+                    </div>
                 </div>
             </section>
 
@@ -1442,6 +1885,179 @@ export default function Terminal({ shift, table, quote = null, repair = null, se
                     role="status"
                 >
                     {message.text}
+                </div>
+            )}
+
+            {/* F1: Shortcut Cheat Sheet Popup */}
+            {shortcutModalOpen && (
+                <Modal open wide title={`${t('Cashier Keyboard Shortcuts')} (F1)`} onClose={() => setShortcutModalOpen(false)}>
+                    <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-500/25 bg-brand-50/70 px-3 py-2 text-xs text-brand-700">
+                            <span>{t('Browser safe: F5 (Refresh), F11 (Fullscreen), and Ctrl shortcuts remain untouched.')}</span>
+                            <Link href="/pos/cashiers" className="font-bold underline" onClick={() => setShortcutModalOpen(false)}>
+                                {t('Full Printable Guide & Staff')} →
+                            </Link>
+                        </div>
+
+                        {[
+                            { title: t('Core Billing (Function Keys)'), items: shortcutsCatalog.core },
+                            { title: t('Cart Navigation & Numpad'), items: shortcutsCatalog.navigation },
+                            { title: t('Sensitive & Counter Combos (Alt + Key)'), items: shortcutsCatalog.admin },
+                            ...(shortcutsCatalog.industrySpecific.length > 0
+                                ? [{ title: t('Industry Hotkeys'), items: shortcutsCatalog.industrySpecific }]
+                                : []),
+                        ].map((section) => (
+                            <div key={section.title}>
+                                <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-ink-soft">{section.title}</h3>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    {section.items.map((item) => (
+                                        <div key={item.key} className="flex items-start gap-2.5 rounded-xl border border-line bg-paper/50 p-2.5">
+                                            <kbd className="shrink-0 rounded-lg border border-line bg-white px-2 py-0.5 font-mono text-xs font-extrabold text-ink shadow-2xs">
+                                                {item.key}
+                                            </kbd>
+                                            <div className="min-w-0">
+                                                <div className="text-xs font-bold text-ink">{item.label}</div>
+                                                <div className="text-[11px] text-ink-soft">{item.singlish}</div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Modal>
+            )}
+
+            {/* Alt+C: Clear / Cancel Bill Confirmation Modal */}
+            {clearConfirmOpen && (
+                <Modal open title={t('Clear Active Bill? (Alt+C)')} onClose={() => setClearConfirmOpen(false)}>
+                    <div className="space-y-4">
+                        <div className="rounded-xl border border-danger-600/25 bg-danger-50 p-3 text-sm text-danger-600">
+                            {t('This will clear all :count item(s) from the active counter bill. Held bills are not affected.', { count: cart.length })}
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button variant="secondary" onClick={() => setClearConfirmOpen(false)}>
+                                {t('Keep Billing')} (Esc)
+                            </Button>
+                            <Button
+                                variant="danger"
+                                onClick={() => {
+                                    resetSale();
+                                    setClearConfirmOpen(false);
+                                    notify(t('Cart cleared.'), 'ok');
+                                }}
+                            >
+                                {t('Yes, Clear Cart')}
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
+
+            {/* F3 / Alt+N: Select or Quick-Add Customer Modal */}
+            {customerModalOpen && (
+                <Modal open title={`${t('Select / Quick-Add Customer')} (F3)`} onClose={() => setCustomerModalOpen(false)}>
+                    <div className="space-y-4">
+                        <Field label={t('Select Existing Customer')}>
+                            <Select
+                                value={customerId}
+                                onChange={(e) => {
+                                    setCustomerId(e.target.value);
+                                    setCustomerModalOpen(false);
+                                    focusSearch();
+                                }}
+                            >
+                                <option value="">{isPharmacy ? t('Walk-in Patient') : t('Walk-in customer')}</option>
+                                {catalog.customers.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name} {c.phone ? `· ${c.phone}` : ''} {Number(c.balance) > 0 ? `(Due ${num(c.balance)})` : ''}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+
+                        <form onSubmit={submitQuickCustomer} className="space-y-3 rounded-xl border border-line bg-paper/50 p-3.5">
+                            <div className="text-xs font-extrabold uppercase tracking-wider text-ink-soft">{t('Or Quick-Add New Customer')}</div>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                <Field label={t('Customer Name')}>
+                                    <Input
+                                        autoFocus
+                                        required
+                                        value={quickCust.name}
+                                        onChange={(e) => setQuickCust({ ...quickCust, name: e.target.value })}
+                                        placeholder="e.g. Kasun Perera"
+                                    />
+                                </Field>
+                                <Field label={t('Phone (WhatsApp / Loyalty)')}>
+                                    <Input
+                                        value={quickCust.phone}
+                                        onChange={(e) => setQuickCust({ ...quickCust, phone: e.target.value })}
+                                        placeholder="0771234567"
+                                    />
+                                </Field>
+                            </div>
+                            {has('credit_ledger') && (
+                                <Field label={t('Credit Limit (Optional LKR)')}>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        value={quickCust.credit_limit}
+                                        onChange={(e) => setQuickCust({ ...quickCust, credit_limit: e.target.value })}
+                                        placeholder="0"
+                                    />
+                                </Field>
+                            )}
+                            <div className="flex justify-end gap-2 pt-1">
+                                <Button variant="secondary" onClick={() => setCustomerModalOpen(false)}>
+                                    {t('Close')}
+                                </Button>
+                                <Button type="submit" disabled={quickCustBusy || !quickCust.name.trim()}>
+                                    {quickCustBusy ? t('Saving…') : t('Save & Select Customer')}
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
+                </Modal>
+            )}
+
+            {/* Alt+L: Frosted Counter Lock Screen Overlay (Preserves Cart) */}
+            {screenLocked && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md">
+                    <form
+                        onSubmit={submitUnlock}
+                        className="modal-pop w-full max-w-sm rounded-3xl border border-white/15 bg-surface p-6 text-center shadow-2xl"
+                    >
+                        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-600 text-2xl text-white shadow-lg">
+                            🔒
+                        </div>
+                        <h2 className="mt-4 text-lg font-extrabold text-ink">{t('Counter Terminal Locked')}</h2>
+                        <p className="mt-1 text-xs text-ink-soft">
+                            {t('Active bill (:count items · :total) is safely preserved.', {
+                                count: cart.length,
+                                total: money(totals.total, currency),
+                            })}
+                        </p>
+                        <div className="mt-4 text-left">
+                            <Field label={t('Enter Counter PIN or Manager PIN')} error={lockError}>
+                                <Input
+                                    type="password"
+                                    inputMode="numeric"
+                                    autoFocus
+                                    maxLength={10}
+                                    value={lockPin}
+                                    onChange={(e) => setLockPin(e.target.value)}
+                                    placeholder="••••"
+                                    className="h-12 text-center font-mono text-xl tracking-[0.4em]"
+                                />
+                            </Field>
+                        </div>
+                        <Button type="submit" variant="primary" size="lg" className="mt-4 w-full" disabled={lockBusy || !lockPin.trim()}>
+                            {lockBusy ? t('Verifying…') : `${t('Unlock Terminal')} (Enter)`}
+                        </Button>
+                        <div className="mt-3 text-[11px] text-ink-soft">
+                            {t('Signed in as')}: <span className="font-semibold text-ink">{auth?.user?.name}</span>
+                        </div>
+                    </form>
                 </div>
             )}
 
@@ -2086,82 +2702,89 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
 
     return (
         <Modal open title={t('Payment')} onClose={onClose}>
-            <div className="mb-4 rounded-2xl bg-paper p-3 text-center">
-                <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('Amount due')}</div>
-                <div className="tabular mt-0.5 text-3xl font-black text-ink">{money(total, currency)}</div>
-            </div>
-
-            {/* 1-Tap Tactile Payment Method Selector */}
-            {tenders.length === 1 && (
-                <div className="mb-3 grid grid-cols-5 gap-1.5">
-                    {methods.map((m) => {
-                        const active = tenders[0]?.method === m;
-                        return (
-                            <button
-                                key={m}
-                                type="button"
-                                onClick={() => setTender(0, { method: m, amount: total })}
-                                className={`flex flex-col items-center justify-center rounded-xl border py-2 text-[11px] font-bold transition ${
-                                    active
-                                        ? 'border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-500/20'
-                                        : 'border-line bg-surface text-ink-soft hover:bg-paper'
-                                }`}
-                            >
-                                <span className="text-base">{methodMeta[m].icon}</span>
-                                <span>{methodMeta[m].label}</span>
-                            </button>
-                        );
-                    })}
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!busy && remaining <= 0.001) submit();
+                }}
+            >
+                <div className="mb-4 rounded-2xl bg-paper p-3 text-center">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('Amount due')}</div>
+                    <div className="tabular mt-0.5 text-3xl font-black text-ink">{money(total, currency)}</div>
                 </div>
-            )}
 
-            {tenders.map((tender, index) => (
-                <div key={index} className="mb-2 flex gap-2">
-                    <Select value={tender.method} onChange={(e) => setTender(index, { method: e.target.value })} className="w-28">
-                        {methods.map((method) => (
-                            <option key={method} value={method}>
-                                {methodMeta[method].label}
-                            </option>
-                        ))}
-                    </Select>
-                    <Input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className="tabular flex-1 text-right text-base font-bold"
-                        value={tender.amount}
-                        onChange={(e) => setTender(index, { amount: e.target.value })}
-                        autoFocus={index === 0}
-                    />
-                    {tenders.length > 1 && (
-                        <Button variant="ghost" onClick={() => setTenders((current) => current.filter((_, i) => i !== index))} aria-label={t('Remove')}>
-                            ✕
-                        </Button>
-                    )}
-                </div>
-            ))}
+                {/* 1-Tap Tactile Payment Method Selector */}
+                {tenders.length === 1 && (
+                    <div className="mb-3 grid grid-cols-5 gap-1.5">
+                        {methods.map((m) => {
+                            const active = tenders[0]?.method === m;
+                            return (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => setTender(0, { method: m, amount: total })}
+                                    className={`flex flex-col items-center justify-center rounded-xl border py-2 text-[11px] font-bold transition ${
+                                        active
+                                            ? 'border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-500/20'
+                                            : 'border-line bg-surface text-ink-soft hover:bg-paper'
+                                    }`}
+                                >
+                                    <span className="text-base">{methodMeta[m].icon}</span>
+                                    <span>{methodMeta[m].label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
 
-            <div className="mb-3 flex flex-wrap gap-1.5">
-                {quickCash.map((amount, idx) => (
-                    <Button key={amount} size="sm" variant={idx === 0 ? 'primary' : 'secondary'} onClick={() => setTenders([{ method: 'cash', amount, reference: '' }])}>
-                        {idx === 0 ? `${t('Exact')} (${num(amount)})` : num(amount)}
-                    </Button>
+                {tenders.map((tender, index) => (
+                    <div key={index} className="mb-2 flex gap-2">
+                        <Select value={tender.method} onChange={(e) => setTender(index, { method: e.target.value })} className="w-28">
+                            {methods.map((method) => (
+                                <option key={method} value={method}>
+                                    {methodMeta[method].label}
+                                </option>
+                            ))}
+                        </Select>
+                        <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            className="tabular flex-1 text-right text-base font-bold"
+                            value={tender.amount}
+                            onChange={(e) => setTender(index, { amount: e.target.value })}
+                            autoFocus={index === 0}
+                        />
+                        {tenders.length > 1 && (
+                            <Button variant="ghost" onClick={() => setTenders((current) => current.filter((_, i) => i !== index))} aria-label={t('Remove')}>
+                                ✕
+                            </Button>
+                        )}
+                    </div>
                 ))}
-                <Button size="sm" variant="ghost" onClick={() => setTenders((current) => [...current, { method: 'card', amount: Math.max(0, remaining), reference: '' }])}>
-                    + {t('Split payment')}
+
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                    {quickCash.map((amount, idx) => (
+                        <Button key={amount} size="sm" variant={idx === 0 ? 'primary' : 'secondary'} onClick={() => setTenders([{ method: 'cash', amount, reference: '' }])}>
+                            {idx === 0 ? `${t('Exact')} (${num(amount)})` : num(amount)}
+                        </Button>
+                    ))}
+                    <Button size="sm" variant="ghost" onClick={() => setTenders((current) => [...current, { method: 'card', amount: Math.max(0, remaining), reference: '' }])}>
+                        + {t('Split payment')}
+                    </Button>
+                </div>
+
+                {tenders.some((tender) => tender.method === 'credit') && !customer && <p className="mb-2 text-sm text-danger-600">{t('Select a customer for credit sales.')}</p>}
+
+                <div className="tabular flex justify-between rounded-xl bg-paper px-3.5 py-2.5 text-sm">
+                    <span>{remaining > 0 ? t('Remaining') : t('Change')}</span>
+                    <span className={`font-extrabold ${remaining > 0 ? 'text-danger-600' : 'text-brand-700'}`}>{money(Math.abs(remaining), currency)}</span>
+                </div>
+
+                <Button type="submit" variant="accent" size="lg" className="mt-4 w-full" disabled={busy || remaining > 0.001}>
+                    {busy ? t('Processing…') : `${t('Complete sale')} (Enter)`}
                 </Button>
-            </div>
-
-            {tenders.some((tender) => tender.method === 'credit') && !customer && <p className="mb-2 text-sm text-danger-600">{t('Select a customer for credit sales.')}</p>}
-
-            <div className="tabular flex justify-between rounded-xl bg-paper px-3.5 py-2.5 text-sm">
-                <span>{remaining > 0 ? t('Remaining') : t('Change')}</span>
-                <span className={`font-extrabold ${remaining > 0 ? 'text-danger-600' : 'text-brand-700'}`}>{money(Math.abs(remaining), currency)}</span>
-            </div>
-
-            <Button variant="accent" size="lg" className="mt-4 w-full" disabled={busy || remaining > 0.001} onClick={submit}>
-                {busy ? t('Processing…') : t('Complete sale')}
-            </Button>
+            </form>
         </Modal>
     );
 }

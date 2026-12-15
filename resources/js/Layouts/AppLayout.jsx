@@ -137,6 +137,7 @@ function navigation(t, features, isManager, isOwner) {
             { label: t('Sales'), href: '/pos/sales', match: '/pos/sales', icon: 'sales' },
             { label: t('Customers'), href: '/pos/customers', match: '/pos/customers', icon: 'users' },
             { label: t('Shift'), href: '/pos/shift', match: '/pos/shift', icon: 'shift' },
+            { label: t('Cashiers & Shortcuts'), href: '/pos/cashiers', match: '/pos/cashiers', icon: 'users' },
 
             isManager && { section: t('Inventory') },
             isManager && { label: t('Components & Products'), href: '/inventory/products', match: '/inventory/products', icon: 'box' },
@@ -167,6 +168,7 @@ function navigation(t, features, isManager, isOwner) {
             { label: t('Doctors'), href: '/pharmacy/doctors', match: '/pharmacy/doctors', icon: 'users' },
             { label: t('Patients / Customers'), href: '/pos/customers', match: '/pos/customers', icon: 'users' },
             { label: t('Shift'), href: '/pos/shift', match: '/pos/shift', icon: 'shift' },
+            { label: t('Cashiers & Shortcuts'), href: '/pos/cashiers', match: '/pos/cashiers', icon: 'users' },
 
             isManager && { section: t('Inventory') },
             isManager && { label: t('Medicines'), href: '/inventory/products', match: '/inventory/products', icon: 'rx' },
@@ -194,10 +196,12 @@ function navigation(t, features, isManager, isOwner) {
     return [
         { label: t('Dashboard'), href: '/dashboard', match: '/dashboard', icon: 'dashboard' },
         { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true, icon: 'pos' },
+        has('vehicle_rental') && { label: t('Vehicle Rentals'), href: '/vehicle/rentals', match: '/vehicle/rentals', icon: 'truck' },
         has('tables') && { label: t('Tables'), href: '/ops/tables', match: '/ops/tables', icon: 'pc' },
         has('kitchen') && { label: t('Kitchen Display'), href: '/ops/kitchen', match: '/ops/kitchen', icon: 'box' },
         { label: t('Sales'), href: '/pos/sales', match: '/pos/sales', icon: 'sales' },
         { label: t('Shift'), href: '/pos/shift', match: '/pos/shift', icon: 'shift' },
+        { label: t('Cashiers & Shortcuts'), href: '/pos/cashiers', match: '/pos/cashiers', icon: 'users' },
         { label: t('Customers'), href: '/pos/customers', match: '/pos/customers', icon: 'users' },
         isManager && { section: t('Inventory') },
         isManager && { label: t('Products'), href: '/inventory/products', match: '/inventory/products', icon: 'box' },
@@ -326,7 +330,16 @@ export default function AppLayout({ children, fullBleed = false }) {
                     })}
                 </nav>
 
-                <div className="border-t border-line/70 p-3">
+                <div className="space-y-1.5 border-t border-line/70 p-3">
+                    {auth?.user?.is_manager && (
+                        <Link
+                            href="/register"
+                            className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand-500/30 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
+                        >
+                            <span>+</span>
+                            <span>{t('Create Shop')}</span>
+                        </Link>
+                    )}
                     <button
                         type="button"
                         onClick={handleLogout}

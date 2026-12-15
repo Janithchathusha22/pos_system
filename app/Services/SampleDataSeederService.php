@@ -13,6 +13,8 @@ use App\Models\RestaurantTable;
 use App\Models\SerialNumber;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleRental;
 use App\Models\WarrantyClaim;
 use App\Services\Inventory\StockService;
 use App\Services\Pharmacy\PharmacyGrnService;
@@ -572,6 +574,21 @@ class SampleDataSeederService
                 ['sku' => 'COCO-OIL', 'type' => 'standard', 'cost' => 720, 'price' => 820, 'stock' => 35, 'cat' => 2, 'name' => ['en' => 'Coconut Oil 1L', 'si' => 'පොල් තෙල් 1L', 'ta' => 'தேங்காய் எண்ணெய் 1L']],
                 ['sku' => 'TEA-200', 'type' => 'standard', 'cost' => 480, 'price' => 560, 'stock' => 45, 'cat' => 2, 'name' => ['en' => 'Ceylon BOPF Tea 200g', 'si' => 'ලංකා තේ 200g', 'ta' => 'இலங்கை தேநீர் 200g']],
             ],
+            'agriculture' => [
+                ['sku' => 'FERT-UREA50', 'type' => 'standard', 'unit' => 'bag', 'cost' => 8900, 'price' => 9800, 'wholesale' => 9400, 'stock' => 60, 'cat' => 0, 'name' => ['en' => 'Urea Fertilizer 50kg Bag', 'si' => 'යූරියා පොහොර 50kg බෑගය', 'ta' => 'யூரியா உரம் 50kg மூட்டை']],
+                ['sku' => 'FERT-NPK', 'type' => 'weighed', 'unit' => 'kg', 'cost' => 240, 'price' => 290, 'wholesale' => 265, 'stock' => 250, 'cat' => 0, 'name' => ['en' => 'NPK Vegetable Fertilizer (Loose)', 'si' => 'NPK එළවළු පොහොර (කිලෝ)', 'ta' => 'NPK காய்கறி உரம் (கிலோ)']],
+                ['sku' => 'SEED-CHIL', 'type' => 'standard', 'unit' => 'pkt', 'cost' => 1400, 'price' => 1850, 'wholesale' => 1650, 'stock' => 45, 'cat' => 1, 'name' => ['en' => 'F1 Hybrid Chilli Seeds 10g', 'si' => 'F1 මිරිස් බීජ 10g', 'ta' => 'F1 கலப்பின மிளகாய் விதை 10g']],
+                ['sku' => 'AGRO-NEEM', 'type' => 'standard', 'unit' => 'btl', 'cost' => 1150, 'price' => 1550, 'wholesale' => 1380, 'stock' => 30, 'cat' => 2, 'name' => ['en' => 'Organic Neem Oil Pesticide 500ml', 'si' => 'කොහොඹ තෙල් පළිබෝධනාශක 500ml', 'ta' => 'வேப்பெண்ணெய் பூச்சிக்கொல்லி 500ml']],
+                ['sku' => 'TOOL-SPRY', 'type' => 'standard', 'unit' => 'pcs', 'cost' => 7800, 'price' => 10500, 'wholesale' => 9500, 'stock' => 12, 'cat' => 3, 'name' => ['en' => '16L Manual Knapsack Sprayer', 'si' => '16L ඉසින යන්ත්‍රය', 'ta' => '16L தெளிப்பான்']],
+                ['sku' => 'FEED-PLTY', 'type' => 'standard', 'unit' => 'bag', 'cost' => 6200, 'price' => 6950, 'wholesale' => 6650, 'stock' => 40, 'cat' => 4, 'name' => ['en' => 'Poultry Layer Mash 25kg', 'si' => 'කුකුළු ආහාර 25kg', 'ta' => 'கோழித் தீவனம் 25kg']],
+            ],
+            'vehicle' => [
+                ['sku' => 'OIL-5W30', 'type' => 'standard', 'unit' => 'can', 'cost' => 10500, 'price' => 12800, 'wholesale' => 11800, 'stock' => 30, 'cat' => 1, 'name' => ['en' => 'Toyota Genuine 5W-30 Synthetic 4L', 'si' => 'ටොයොටා 5W-30 එන්ජින් තෙල් 4L', 'ta' => 'டொயோட்டா 5W-30 என்ஜின் எண்ணெய் 4L']],
+                ['sku' => 'BAT-EXD45', 'type' => 'serial', 'cost' => 26500, 'price' => 32000, 'wholesale' => 29800, 'warranty' => 24, 'serials' => ["EXD-{$bTag}-001", "EXD-{$bTag}-002", "EXD-{$bTag}-003"], 'cat' => 2, 'name' => ['en' => 'Exide 12V 45Ah Maintenance-Free Battery', 'si' => 'Exide 12V 45Ah බැටරිය', 'ta' => 'Exide 12V 45Ah பேட்டரி']],
+                ['sku' => 'PRT-BRKPAD', 'type' => 'standard', 'unit' => 'set', 'cost' => 5800, 'price' => 7800, 'wholesale' => 6900, 'stock' => 25, 'cat' => 0, 'name' => ['en' => 'Front Brake Pad Set (Aqua / Axio)', 'si' => 'ඉදිරිපස බ්‍රේක් පෑඩ් කට්ටලය', 'ta' => 'முன் பிரேக் பேட் செட்']],
+                ['sku' => 'ACC-DASH', 'type' => 'standard', 'unit' => 'pcs', 'cost' => 9200, 'price' => 13500, 'wholesale' => 11900, 'warranty' => 12, 'stock' => 15, 'cat' => 3, 'name' => ['en' => 'Full HD Dual Dashcam 1080p', 'si' => 'වාහන ඩෑෂ් කැමරාව 1080p', 'ta' => 'வாகன டேஷ்கேம் 1080p']],
+                ['sku' => 'SRV-RENT', 'type' => 'service', 'cost' => 0, 'price' => 9500, 'cat' => 4, 'name' => ['en' => 'Vehicle Rental / Service Charge', 'si' => 'වාහන කුලී / සේවා ගාස්තුව', 'ta' => 'வாகன வாடகை / சேவை கட்டணம்']],
+            ],
         ];
 
         $rows = $presets[$industry] ?? [
@@ -623,6 +640,93 @@ class SampleDataSeederService
                 RestaurantTable::create(['branch_id' => $branchId, 'name' => $name, 'zone' => $index < 4 ? 'Indoor' : 'Garden']);
                 $stats['extras']++;
             }
+        }
+
+        if ($industry === 'vehicle' && Schema::hasTable('vehicles') && Vehicle::where('branch_id', $branchId)->count() === 0) {
+            $aqua = Vehicle::create([
+                'branch_id' => $branchId,
+                'registration_no' => "WP CAB-{$branchId}582",
+                'make_model' => 'Toyota Aqua G-Grade 2018',
+                'vehicle_type' => 'car',
+                'fuel_type' => 'hybrid',
+                'transmission' => 'auto',
+                'color' => 'Pearl White',
+                'year' => 2018,
+                'daily_rate' => 9500,
+                'extra_km_rate' => 90,
+                'km_limit_per_day' => 100,
+                'deposit_amount' => 25000,
+                'odometer_km' => 64200,
+                'status' => 'rented',
+                'insurance_expiry' => now()->addMonths(8)->toDateString(),
+                'revenue_license_expiry' => now()->addMonths(6)->toDateString(),
+            ]);
+
+            Vehicle::create([
+                'branch_id' => $branchId,
+                'registration_no' => "WP KDH-{$branchId}910",
+                'make_model' => 'Toyota HiAce KDH Super GL',
+                'vehicle_type' => 'van',
+                'fuel_type' => 'diesel',
+                'transmission' => 'auto',
+                'color' => 'Silver',
+                'year' => 2019,
+                'daily_rate' => 16500,
+                'extra_km_rate' => 140,
+                'km_limit_per_day' => 120,
+                'deposit_amount' => 40000,
+                'odometer_km' => 98400,
+                'status' => 'available',
+                'insurance_expiry' => now()->addMonths(10)->toDateString(),
+                'revenue_license_expiry' => now()->addMonths(9)->toDateString(),
+            ]);
+
+            Vehicle::create([
+                'branch_id' => $branchId,
+                'registration_no' => "WP BHE-{$branchId}304",
+                'make_model' => 'Honda Dio 110 Scooter',
+                'vehicle_type' => 'bike',
+                'fuel_type' => 'petrol',
+                'transmission' => 'auto',
+                'color' => 'Matte Grey',
+                'year' => 2022,
+                'daily_rate' => 2500,
+                'extra_km_rate' => 35,
+                'km_limit_per_day' => 80,
+                'deposit_amount' => 10000,
+                'odometer_km' => 18250,
+                'status' => 'available',
+                'insurance_expiry' => now()->addMonths(7)->toDateString(),
+                'revenue_license_expiry' => now()->addMonths(7)->toDateString(),
+            ]);
+
+            if (Schema::hasTable('vehicle_rentals')) {
+                VehicleRental::create([
+                    'branch_id' => $branchId,
+                    'vehicle_id' => $aqua->id,
+                    'customer_id' => $c1->id,
+                    'user_id' => $owner->id,
+                    'rental_no' => 'RNT-00001',
+                    'customer_name' => $c1->name,
+                    'customer_phone' => $c1->phone,
+                    'customer_nic' => '199421801234',
+                    'driving_license_no' => 'B5548120',
+                    'start_date' => now()->subDay()->toDateString(),
+                    'expected_return_date' => now()->addDays(2)->toDateString(),
+                    'rental_days' => 3,
+                    'start_odometer_km' => 64200,
+                    'km_limit_per_day' => 100,
+                    'daily_rate' => 9500,
+                    'extra_km_rate' => 90,
+                    'security_deposit' => 25000,
+                    'advance_paid' => 10000,
+                    'total_amount' => 28500,
+                    'status' => 'active',
+                    'notes' => 'Kandy family trip — full tank handed over.',
+                ]);
+            }
+
+            $stats['extras'] += 4;
         }
 
         if ($firstProduct !== null) {

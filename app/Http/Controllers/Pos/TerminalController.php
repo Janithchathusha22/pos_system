@@ -11,9 +11,13 @@ use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\RepairJob;
 use App\Models\RestaurantTable;
+use App\Models\Sale;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
+use App\Models\User;
+use App\Models\VehicleRental;
+use App\Services\AuditLogger;
 use App\Services\Pharmacy\SubstituteFinderService;
 use App\Services\Pharmacy\UnitConversionService;
 use App\Services\Pos\ShiftService;
@@ -39,12 +43,20 @@ class TerminalController extends Controller
             ? RepairJob::find($request->integer('repair'))
             : null;
 
+        $rental = ($request->integer('rental') && Schema::hasTable('vehicle_rentals'))
+            ? VehicleRental::with('vehicle:id,registration_no,make_model')->find($request->integer('rental'))
+            : null;
+
         return Inertia::render('Pos/Terminal', [
             'shift' => $shifts->current($request->user())?->only(['id', 'opened_at', 'opening_float']),
             'table' => $table?->only(['id', 'name', 'zone', 'open_order']),
             'quote' => $quote?->only(['id', 'quote_no', 'build_title', 'customer_id', 'customer_name', 'discount', 'assembly_fee', 'items']),
             'repair' => $repair?->only(['id', 'job_no', 'customer_id', 'customer_name', 'device_brand_model', 'final_cost', 'estimated_cost', 'advance_paid']),
-            'serviceProductId' => ($quote || $repair)
+            'rental' => $rental ? [
+                ...$rental->only(['id', 'rental_no', 'customer_id', 'customer_name', 'rental_days', 'total_amount', 'advance_paid']),
+                'vehicle_label' => trim(($rental->vehicle?->registration_no ?? '').' '.($rental->vehicle?->make_model ?? '')),
+            ] : null,
+            'serviceProductId' => ($quote || $repair || $rental)
                 ? Product::where('type', 'service')->where('is_active', true)->value('id')
                 : null,
         ]);
@@ -175,5 +187,107 @@ class TerminalController extends Controller
             'strength' => $product->strength,
             'substitutes' => $finder->findFor($product, $request->user()->branch_id),
         ]);
+    }
+
+    /**
+     * Fetch the latest completed sale receipt in this branch for Alt+P Reprint Last Bill.
+     */
+    public function lastSale(Request $request): JsonResponse
+    {
+        $sale = Sale::query()
+            ->where('branch_id', $request->user()->branch_id)
+            ->where('status', 'completed')
+            ->latest('id')
+            ->first();
+
+        if (! $sale) {
+            return response()->json(['message' => __('No completed sales found to reprint.')], 404);
+        }
+
+        return response()->json(['receipt' => SaleController::receipt($sale)]);
+    }
+
+    /**
+     * Record a No-Sale cash drawer kick (Alt+D) in the Owner Audit Trail.
+     */
+    public function openDrawer(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user->isManager() && ! $user->hasRole('cashier')) {
+            return response()->json(['message' => __('You are not permitted to open the cash drawer.')], 403);
+        }
+
+        AuditLogger::record(
+            'drawer.opened_no_sale',
+            sprintf('No-sale cash drawer opened via Alt+D by %s', $user->name),
+            ['branch_id' => $user->branch_id, 'role' => $user->roles->first()?->name],
+            'warning',
+            User::class,
+            $user->id,
+            $user,
+        );
+
+        return response()->json([
+            'opened_at' => now()->toIso8601String(),
+            'user' => $user->name,
+        ]);
+    }
+
+    /**
+     * Verify counter lock screen PIN (Alt+L) without losing the active POS cart.
+     */
+    public function unlock(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pin' => ['required', 'string', 'min:4', 'max:10'],
+        ]);
+
+        $user = $request->user();
+        $pin = trim($data['pin']);
+
+        $matchedUser = $user->pinMatches($pin) ? $user : null;
+
+        if (! $matchedUser) {
+            $matchedUser = User::query()
+                ->where('tenant_id', $user->tenant_id)
+                ->where('is_active', true)
+                ->get()
+                ->first(fn (User $candidate) => $candidate->pinMatches($pin) && ($candidate->id === $user->id || $candidate->isManager()));
+        }
+
+        if (! $matchedUser) {
+            return response()->json(['message' => __('Invalid PIN. Enter your counter PIN or a Manager PIN.')], 422);
+        }
+
+        return response()->json([
+            'unlocked_by' => $matchedUser->name,
+            'unlocked_at' => now()->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Quick-add a Customer directly from the POS Terminal (F3 / Alt+N) without losing cart state.
+     */
+    public function quickCustomer(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'credit_limit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $customer = Customer::create([
+            'name' => $data['name'],
+            'phone' => $data['phone'] ?? null,
+            'credit_limit' => $data['credit_limit'] ?? 0,
+        ]);
+
+        return response()->json([
+            'customer' => $customer->only([
+                'id', 'name', 'phone', 'age', 'gender', 'nic_no', 'allergies',
+                'chronic_conditions', 'next_refill_date', 'balance', 'credit_limit', 'loyalty_points',
+            ]),
+        ], 201);
     }
 }

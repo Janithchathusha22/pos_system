@@ -135,6 +135,36 @@ export const INDUSTRY_THEMES = {
             { label: 'Sales', href: '/pos/sales', icon: '🧾' },
         ],
     },
+    agriculture: {
+        label: 'Agriculture Shop',
+        icon: '🌾',
+        gradient: 'from-green-600 to-emerald-700',
+        pill: 'bg-green-50 text-green-700 ring-green-600/20',
+        activeNav: 'bg-green-50 text-green-800 shadow-[inset_0_0_0_1px_rgba(22,163,74,0.2)]',
+        dot: 'bg-green-600',
+        searchPlaceholder: 'Scan barcode or search fertilizer, seeds, chemicals (50kg/kg) — F2',
+        cartTitle: 'Agro Billing Cart',
+        emptyCart: 'Scan or tap seeds, fertilizer bags, or agro-chemicals.',
+        shortcuts: [
+            { label: 'Expiry', href: '/reports/batch-expiry', icon: '⏳' },
+            { label: 'Farmer Khata', href: '/pos/customers', icon: '📒' },
+        ],
+    },
+    vehicle: {
+        label: 'Vehicle Shop & Rental',
+        icon: '🚗',
+        gradient: 'from-sky-600 to-indigo-700',
+        pill: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+        activeNav: 'bg-sky-50 text-sky-800 shadow-[inset_0_0_0_1px_rgba(2,132,199,0.2)]',
+        dot: 'bg-sky-600',
+        searchPlaceholder: 'Scan part SKU, battery S/N, oil, or search spare parts — F2',
+        cartTitle: 'Auto & Rental Cart',
+        emptyCart: 'Scan spare parts / battery S/N or load a Vehicle Rental.',
+        shortcuts: [
+            { label: 'Vehicle Rentals', href: '/vehicle/rentals', icon: '🚗' },
+            { label: 'Serials', href: '/inventory/stock', icon: '🛡' },
+        ],
+    },
 };
 
 export function getIndustryTheme(industry) {

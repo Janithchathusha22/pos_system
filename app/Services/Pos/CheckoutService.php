@@ -14,6 +14,7 @@ use App\Models\RestaurantTable;
 use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\VehicleRental;
 use App\Services\AuditLogger;
 use App\Services\Pharmacy\ControlledDrugAuditService;
 use App\Services\Pharmacy\FefoBatchService;
@@ -145,6 +146,20 @@ class CheckoutService
                         'sale_id' => $sale->id,
                         'completed_at' => $repairJob->completed_at ?? now(),
                     ]);
+                }
+            }
+
+            if (! empty($payload['vehicle_rental_id']) && Schema::hasTable('vehicle_rentals')) {
+                $rental = VehicleRental::with('vehicle')->whereKey((int) $payload['vehicle_rental_id'])->first();
+                if ($rental !== null) {
+                    $rental->update([
+                        'sale_id' => $sale->id,
+                        'status' => 'returned',
+                        'actual_return_date' => $rental->actual_return_date ?? now()->toDateString(),
+                    ]);
+                    if ($rental->vehicle && $rental->vehicle->status === 'rented') {
+                        $rental->vehicle->update(['status' => 'available']);
+                    }
                 }
             }
 

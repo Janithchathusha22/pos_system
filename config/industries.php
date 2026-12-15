@@ -16,6 +16,7 @@ return [
     'features' => [
         'computer' => 'Computer Shop Suite (PC Builder, Repair Jobs, Warranty & RMA)',
         'pharmacy' => 'Clinical Pharmacy Suite (Rx, Controlled Drugs, Dosage Labels)',
+        'vehicle_rental' => 'Vehicle Fleet & Rental Agreements (Daily/KM billing, Deposits & Returns)',
         'tables' => 'Restaurant floor map & table orders',
         'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
         'service_charge' => 'Service charge on bills',
@@ -121,6 +122,30 @@ return [
                 ['en' => 'Building Materials', 'si' => 'ගොඩනැගිලි ද්‍රව්‍ය', 'ta' => 'கட்டுமானப் பொருட்கள்'],
                 ['en' => 'Tools', 'si' => 'මෙවලම්', 'ta' => 'கருவிகள்'],
                 ['en' => 'Plumbing & Electrical', 'si' => 'ජලනල සහ විදුලි', 'ta' => 'குழாய் மற்றும் மின்சாரம்'],
+            ],
+        ],
+
+        'agriculture' => [
+            'features' => ['batches', 'weighed_items', 'multi_unit', 'credit_ledger', 'wholesale_price'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Fertilizers & Soil', 'si' => 'පොහොර සහ පස', 'ta' => 'உரங்கள் & மண்'],
+                ['en' => 'Seeds & Plants', 'si' => 'බීජ සහ පැළ', 'ta' => 'விதைகள் & நாற்றுகள்'],
+                ['en' => 'Agro-Chemicals & Pesticides', 'si' => 'කෘෂි රසායනික', 'ta' => 'விவசாய இரசாயனங்கள்'],
+                ['en' => 'Farm Tools & Irrigation', 'si' => 'ගොවි උපකරණ සහ ජලසම්පාදන', 'ta' => 'விவசாயக் கருவிகள் & நீர்ப்பாசனம்'],
+                ['en' => 'Animal Feed', 'si' => 'සත්ව ආහාර', 'ta' => 'கால்நடை தீவனம்'],
+            ],
+        ],
+
+        'vehicle' => [
+            'features' => ['vehicle_rental', 'serials', 'credit_ledger', 'wholesale_price'],
+            'settings' => [],
+            'categories' => [
+                ['en' => 'Spare Parts & Filters', 'si' => 'අමතර කොටස් සහ ෆිල්ටර්', 'ta' => 'உதிரி பாகங்கள் & வடிகட்டிகள்'],
+                ['en' => 'Engine Oils & Lubricants', 'si' => 'එන්ජින් තෙල් සහ ලිහිසි තෙල්', 'ta' => 'என்ஜின் எண்ணெய் & மசகு'],
+                ['en' => 'Batteries & Tyres', 'si' => 'බැටරි සහ ටයර්', 'ta' => 'பேட்டரிகள் & டயர்கள்'],
+                ['en' => 'Vehicle Accessories', 'si' => 'වාහන උපාංග', 'ta' => 'வாகன துணைக்கருவிகள்'],
+                ['en' => 'Rentals & Services', 'si' => 'වාහන කුලී සහ සේවා', 'ta' => 'வாகன வாடகை & சேவைகள்'],
             ],
         ],
     ],
