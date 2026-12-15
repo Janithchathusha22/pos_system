@@ -17,7 +17,7 @@ class Vehicle extends Model
 {
     use BelongsToTenant;
 
-    public const TYPES = ['car', 'van', 'suv', 'bike', 'three_wheeler', 'lorry', 'tractor', 'other'];
+    public const TYPES = ['car', 'suv', 'van', 'cab', 'bike', 'three_wheeler', 'lorry', 'bus', 'tractor', 'other'];
 
     public const FUELS = ['petrol', 'diesel', 'hybrid', 'electric'];
 

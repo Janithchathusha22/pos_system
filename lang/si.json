@@ -525,5 +525,12 @@
     "Copied!": "පිටපත් කළා!",
     "Open Portal": "පිවිසුම විවෘත කරන්න",
     "Switch Shop": "සාප්පුව මාරු කරන්න",
-    "Dedicated Shop Counter Login — sign in directly to this shop.": "මෙම සාප්පුවට පමණක් වෙන් වූ කවුන්ටර පිවිසුම."
+    "Dedicated Shop Counter Login — sign in directly to this shop.": "මෙම සාප්පුවට පමණක් වෙන් වූ කවුන්ටර පිවිසුම.",
+    "Rental Days": "කුලී දින ගණන",
+    "Due Today": "අද ආපසු භාරදීමට",
+    "days left": "දින ඉතිරියි",
+    "Overdue": "ප්‍රමාදයි",
+    "Vehicle Type": "වාහන වර්ගය",
+    "Balance Due": "ගෙවීමට ඉතිරි මුදල",
+    "Add First Vehicle": "පළමු වාහනය එක් කරන්න"
 }

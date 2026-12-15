@@ -9,6 +9,7 @@ use App\Models\VehicleRental;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,15 @@ class VehicleRentalController extends Controller
     {
         $branchId = $request->user()->branch_id;
         $hasTables = Schema::hasTable('vehicles') && Schema::hasTable('vehicle_rentals');
+
+        if (! $hasTables) {
+            try {
+                Artisan::call('migrate', ['--force' => true]);
+                $hasTables = Schema::hasTable('vehicles') && Schema::hasTable('vehicle_rentals');
+            } catch (\Throwable) {
+                $hasTables = false;
+            }
+        }
 
         if (! $hasTables) {
             return Inertia::render('Vehicle/Rentals', [
@@ -74,6 +84,9 @@ class VehicleRentalController extends Controller
                 'start_date' => $r->start_date?->toDateString(),
                 'expected_return_date' => $r->expected_return_date?->toDateString(),
                 'actual_return_date' => $r->actual_return_date?->toDateString(),
+                'days_remaining' => in_array($r->status, ['active', 'reserved'], true) && $r->expected_return_date
+                    ? (int) today()->diffInDays($r->expected_return_date, false)
+                    : null,
                 'daily_rate' => (float) $r->daily_rate,
                 'extra_km_rate' => (float) $r->extra_km_rate,
                 'extra_km_charge' => (float) $r->extra_km_charge,
@@ -180,7 +193,8 @@ class VehicleRentalController extends Controller
             'customer_nic' => ['nullable', 'string', 'max:32'],
             'driving_license_no' => ['nullable', 'string', 'max:40'],
             'start_date' => ['required', 'date'],
-            'expected_return_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'expected_return_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'rental_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'start_odometer_km' => ['nullable', 'integer', 'min:0'],
             'daily_rate' => ['required', 'numeric', 'min:0'],
             'extra_km_rate' => ['nullable', 'numeric', 'min:0'],
@@ -195,8 +209,15 @@ class VehicleRentalController extends Controller
             $vehicle = Vehicle::lockForUpdate()->findOrFail($data['vehicle_id']);
 
             $start = Carbon::parse($data['start_date']);
-            $end = Carbon::parse($data['expected_return_date']);
-            $days = max(1, (int) $start->diffInDays($end) ?: 1);
+            if (! empty($data['rental_days'])) {
+                $days = max(1, (int) $data['rental_days']);
+                $end = ! empty($data['expected_return_date'])
+                    ? Carbon::parse($data['expected_return_date'])
+                    : $start->copy()->addDays($days);
+            } else {
+                $end = Carbon::parse($data['expected_return_date'] ?? $start->toDateString());
+                $days = max(1, (int) $start->diffInDays($end) ?: 1);
+            }
             $dailyRate = (float) $data['daily_rate'];
             $total = round($days * $dailyRate, 2);
             $status = $data['status'] ?? 'active';

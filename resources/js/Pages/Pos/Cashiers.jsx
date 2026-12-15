@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { router, useForm, usePage } from '@inertiajs/react';
-import AppLayout from '../../Layouts/AppLayout';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, PageHeader, Select } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 import { getPosShortcuts } from '../../lib/posShortcuts';
@@ -135,7 +134,8 @@ export default function Cashiers({ cashiers = [], branches = [], roles = ['cashi
         shortcuts.industrySpecific.length;
 
     return (
-        <AppLayout>
+        <>
+            <Head title={t('Cashiers & Shortcuts Hub')} />
             <PageHeader
                 title={t('Cashiers & Shortcuts Hub')}
                 subtitle={t('Manage billing staff, counter PINs, live shifts, and complete keyboard shortcuts for faster checkout.')}
@@ -232,10 +232,11 @@ export default function Cashiers({ cashiers = [], branches = [], roles = ['cashi
                 <Card className="overflow-hidden">
                     {filteredCashiers.length === 0 ? (
                         <div className="p-8">
-                            <Empty
-                                title={t('No cashiers matched')}
-                                hint={canManage ? t('Add a cashier with a 4-6 digit PIN for fast Lock/Unlock & override approvals.') : t('Your cashier account summary appears here.')}
-                            />
+                            <Empty>
+                                {canManage
+                                    ? t('Add a cashier with a 4-6 digit PIN for fast Lock/Unlock & override approvals.')
+                                    : t('Your cashier account summary appears here.')}
+                            </Empty>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
@@ -539,6 +540,6 @@ export default function Cashiers({ cashiers = [], branches = [], roles = ['cashi
                     </div>
                 </form>
             </Modal>
-        </AppLayout>
+        </>
     );
 }

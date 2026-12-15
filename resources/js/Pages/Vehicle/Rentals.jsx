@@ -1,12 +1,26 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { Badge, Button, Card, Empty, Field, Input, Modal, Select, TechHero } from '../../Components/ui';
-import AppLayout from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 import { money, num } from '../../lib/util';
 
-const VEHICLE_TYPES = ['car', 'van', 'suv', 'bike', 'three_wheeler', 'lorry', 'tractor', 'other'];
+const VEHICLE_TYPE_META = {
+    car: { label: 'Car / Sedan', icon: '🚗' },
+    suv: { label: 'SUV / Jeep', icon: '🚙' },
+    van: { label: 'Van / KDH', icon: '🚐' },
+    cab: { label: 'Cab / Pickup', icon: '🛻' },
+    bike: { label: 'Bike / Scooter', icon: '🏍' },
+    three_wheeler: { label: 'Three-Wheeler', icon: '🛺' },
+    lorry: { label: 'Lorry / Truck', icon: '🚚' },
+    bus: { label: 'Bus / Rosa', icon: '🚌' },
+    tractor: { label: 'Tractor', icon: '🚜' },
+    other: { label: 'Other', icon: '🚘' },
+};
+
+const VEHICLE_TYPES = Object.keys(VEHICLE_TYPE_META);
 const FUEL_TYPES = ['petrol', 'diesel', 'hybrid', 'electric'];
+const QUICK_DURATIONS = [1, 2, 3, 5, 7, 14, 30];
+
 const RENTAL_STATUS_TONES = {
     active: 'brand',
     reserved: 'info',
@@ -23,10 +37,19 @@ function todayIso() {
     return new Date().toISOString().slice(0, 10);
 }
 
-function addDaysIso(days) {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
+function addDaysToDate(dateStr, days) {
+    const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+    if (Number.isNaN(base.getTime())) return todayIso();
+    base.setDate(base.getDate() + Math.max(1, Number(days) || 1));
+    return base.toISOString().slice(0, 10);
+}
+
+function diffDaysBetween(startStr, endStr) {
+    if (!startStr || !endStr) return 1;
+    const s = new Date(`${startStr}T00:00:00`);
+    const e = new Date(`${endStr}T00:00:00`);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
+    return Math.max(1, Math.round((e - s) / 86400000) || 1);
 }
 
 function buildRentalWhatsApp(rental, shopName, currency) {
@@ -53,6 +76,7 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
 
     const [tab, setTab] = useState('rentals');
     const [statusFilter, setStatusFilter] = useState(filters?.status || '');
+    const [typeFilter, setTypeFilter] = useState('');
     const [search, setSearch] = useState(filters?.search || '');
 
     const [vehicleModal, setVehicleModal] = useState(false);
@@ -87,7 +111,8 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
         customer_nic: '',
         driving_license_no: '',
         start_date: todayIso(),
-        expected_return_date: addDaysIso(2),
+        rental_days: 2,
+        expected_return_date: addDaysToDate(todayIso(), 2),
         start_odometer_km: 0,
         daily_rate: 0,
         extra_km_rate: 0,
@@ -107,10 +132,16 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
 
     const availableVehicles = useMemo(() => vehicles.filter((v) => v.status === 'available'), [vehicles]);
 
+    const filteredVehicles = useMemo(() => {
+        if (!typeFilter) return vehicles;
+        return vehicles.filter((v) => v.vehicle_type === typeFilter);
+    }, [vehicles, typeFilter]);
+
     const filteredRentals = useMemo(() => {
         const q = search.trim().toLowerCase();
         return rentals.filter((r) => {
             if (statusFilter && r.status !== statusFilter) return false;
+            if (typeFilter && r.vehicle?.vehicle_type !== typeFilter) return false;
             if (!q) return true;
             return (
                 (r.rental_no || '').toLowerCase().includes(q) ||
@@ -121,7 +152,7 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                 (r.vehicle?.make_model || '').toLowerCase().includes(q)
             );
         });
-    }, [rentals, statusFilter, search]);
+    }, [rentals, statusFilter, typeFilter, search]);
 
     const openAddVehicle = () => {
         setEditingVehicle(null);
@@ -182,10 +213,21 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
         }));
     };
 
+    const setDaysAndReturnDate = (daysVal) => {
+        const days = Math.max(1, parseInt(daysVal, 10) || 1);
+        rentalForm.setData((prev) => ({
+            ...prev,
+            rental_days: days,
+            expected_return_date: addDaysToDate(prev.start_date, days),
+        }));
+    };
+
     const openNewRental = (preselectedVehicle = null) => {
         rentalForm.reset();
         rentalForm.clearErrors();
         const target = preselectedVehicle || availableVehicles[0] || vehicles[0];
+        const start = todayIso();
+        const defaultDays = 2;
         if (target) {
             rentalForm.setData({
                 vehicle_id: String(target.id),
@@ -194,8 +236,9 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                 customer_phone: '',
                 customer_nic: '',
                 driving_license_no: '',
-                start_date: todayIso(),
-                expected_return_date: addDaysIso(2),
+                start_date: start,
+                rental_days: defaultDays,
+                expected_return_date: addDaysToDate(start, defaultDays),
                 start_odometer_km: target.odometer_km || 0,
                 daily_rate: target.daily_rate || 0,
                 extra_km_rate: target.extra_km_rate || 0,
@@ -230,9 +273,7 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
 
     const returnPreview = useMemo(() => {
         if (!returningRental) return null;
-        const start = new Date(returningRental.start_date);
-        const end = new Date(returnForm.data.actual_return_date || todayIso());
-        const diffDays = Math.max(1, Math.round((end - start) / 86400000) || 1);
+        const diffDays = diffDaysBetween(returningRental.start_date, returnForm.data.actual_return_date || todayIso());
         const driven = Math.max(0, Number(returnForm.data.end_odometer_km || 0) - Number(returningRental.start_odometer_km || 0));
         const allowed = diffDays * Number(returningRental.km_limit_per_day || 0);
         const extraKm = allowed > 0 ? Math.max(0, driven - allowed) : 0;
@@ -253,38 +294,33 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
         });
     };
 
-    const rentalPreviewDays = useMemo(() => {
-        const s = new Date(rentalForm.data.start_date);
-        const e = new Date(rentalForm.data.expected_return_date);
-        if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
-        return Math.max(1, Math.round((e - s) / 86400000) || 1);
-    }, [rentalForm.data.start_date, rentalForm.data.expected_return_date]);
+    const activeDaysCount = Math.max(1, Number(rentalForm.data.rental_days || 1));
+    const estimatedRentalTotal = activeDaysCount * Number(rentalForm.data.daily_rate || 0);
+    const estimatedBalance = Math.max(0, estimatedRentalTotal - Number(rentalForm.data.advance_paid || 0));
 
     return (
-        <AppLayout>
+        <>
             <Head title={t('Vehicle Fleet & Rentals')} />
 
             <TechHero
-                badge={t('AUTOMOTIVE & RENT-A-CAR SUITE')}
+                eyebrow={t('AUTOMOTIVE & RENT-A-CAR SUITE')}
                 title={t('Vehicle Fleet & Rental Agreements')}
-                subtitle={t('Track available vehicles, daily & extra-KM rates, refundable security deposits, odometer returns, and 1-click POS billing.')}
-                actions={
-                    <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" onClick={openAddVehicle}>
-                            + {t('Add Vehicle')}
-                        </Button>
-                        <Button variant="accent" onClick={() => openNewRental()} disabled={vehicles.length === 0}>
-                            🚗 + {t('New Rental Booking')}
-                        </Button>
-                    </div>
-                }
+                subtitle={t('Track available vehicles by type, daily & extra-KM rates, rental days, refundable deposits, odometer returns, and 1-click POS billing.')}
+                accent="sky"
                 stats={[
                     { label: t('Total Fleet'), value: stats.total_fleet ?? 0 },
-                    { label: t('Available Now'), value: stats.available ?? 0, tone: 'emerald' },
-                    { label: t('Currently Rented'), value: stats.rented ?? 0, tone: 'amber' },
-                    { label: t('Active Deposits'), value: money(stats.active_deposits ?? 0, currency), tone: 'sky' },
+                    { label: t('Available Now'), value: stats.available ?? 0, tone: 'text-emerald-300' },
+                    { label: t('Currently Rented'), value: stats.rented ?? 0, tone: 'text-amber-300' },
+                    { label: t('Active Deposits'), value: money(stats.active_deposits ?? 0, currency), tone: 'text-sky-300' },
                 ]}
-            />
+            >
+                <Button variant="secondary" onClick={openAddVehicle}>
+                    + {t('Add Vehicle')}
+                </Button>
+                <Button variant="accent" onClick={() => openNewRental()} disabled={vehicles.length === 0}>
+                    🚗 + {t('New Rental Booking')}
+                </Button>
+            </TechHero>
 
             {needsMigration && (
                 <div className="mb-4 rounded-2xl border border-saffron-500/40 bg-saffron-100 p-4 text-sm font-semibold text-saffron-700">
@@ -293,7 +329,7 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
             )}
 
             {/* Tabs + Search */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="inline-flex rounded-xl border border-line bg-white p-1 shadow-xs">
                     <button
                         type="button"
@@ -330,15 +366,63 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                 )}
             </div>
 
+            {/* Vehicle Type Filter Pills */}
+            <div className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-1">
+                <button
+                    type="button"
+                    onClick={() => setTypeFilter('')}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
+                        typeFilter === '' ? 'bg-slate-900 text-white shadow-xs' : 'border border-line bg-white text-ink-soft hover:text-ink'
+                    }`}
+                >
+                    {t('All Types')} ({tab === 'fleet' ? vehicles.length : rentals.length})
+                </button>
+                {VEHICLE_TYPES.map((vt) => {
+                    const meta = VEHICLE_TYPE_META[vt];
+                    const count =
+                        tab === 'fleet'
+                            ? vehicles.filter((v) => v.vehicle_type === vt).length
+                            : rentals.filter((r) => r.vehicle?.vehicle_type === vt).length;
+                    return (
+                        <button
+                            key={vt}
+                            type="button"
+                            onClick={() => setTypeFilter(typeFilter === vt ? '' : vt)}
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                                typeFilter === vt
+                                    ? 'bg-sky-600 text-white shadow-xs'
+                                    : 'border border-line bg-white text-ink-soft hover:border-sky-500/40 hover:text-ink'
+                            }`}
+                        >
+                            <span>{meta.icon}</span>
+                            <span>{t(meta.label)}</span>
+                            {count > 0 && <span className="rounded-full bg-black/10 px-1.5 text-[10px] font-bold">{count}</span>}
+                        </button>
+                    );
+                })}
+            </div>
+
             {/* TAB 1: RENTAL AGREEMENTS */}
             {tab === 'rentals' && (
                 <Card className="overflow-hidden" padded={false}>
                     {filteredRentals.length === 0 ? (
-                        <div className="p-8">
-                            <Empty
-                                title={t('No vehicle rentals yet')}
-                                hint={vehicles.length === 0 ? t('First add a vehicle to your fleet, then create a rental agreement.') : t('Click "New Rental Booking" to rent out a vehicle.')}
-                            />
+                        <div className="p-6 text-center">
+                            <Empty>
+                                {vehicles.length === 0
+                                    ? t('No vehicles in your fleet yet. Add a vehicle first to start renting.')
+                                    : t('No rental bookings match the selected filters.')}
+                            </Empty>
+                            <div className="pb-6">
+                                {vehicles.length === 0 ? (
+                                    <Button variant="primary" onClick={openAddVehicle}>
+                                        + {t('Add First Vehicle')}
+                                    </Button>
+                                ) : (
+                                    <Button variant="accent" onClick={() => openNewRental()}>
+                                        🚗 + {t('New Rental Booking')}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
@@ -347,87 +431,107 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                                     <tr>
                                         <th className="px-4 py-3">{t('Rental / Vehicle')}</th>
                                         <th className="px-4 py-3">{t('Customer & License')}</th>
-                                        <th className="px-4 py-3">{t('Dates & Odometer')}</th>
+                                        <th className="px-4 py-3">{t('Days & Odometer')}</th>
                                         <th className="px-4 py-3 text-right">{t('Total / Balance')}</th>
                                         <th className="px-4 py-3">{t('Status')}</th>
                                         <th className="px-4 py-3 text-right">{t('Actions')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-line">
-                                    {filteredRentals.map((r) => (
-                                        <tr key={r.id} className="hover:bg-paper/40">
-                                            <td className="px-4 py-3">
-                                                <div className="font-mono text-xs font-extrabold text-brand-700">{r.rental_no}</div>
-                                                <div className="font-bold text-ink">{r.vehicle?.registration_no}</div>
-                                                <div className="text-xs text-ink-soft">{r.vehicle?.make_model}</div>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <div className="font-semibold text-ink">{r.customer_name}</div>
-                                                <div className="text-xs text-ink-soft">
-                                                    {r.customer_phone || '—'} {r.customer_nic ? `· NIC ${r.customer_nic}` : ''}
-                                                </div>
-                                                {r.driving_license_no && <div className="text-[11px] text-ink-soft">DL: {r.driving_license_no}</div>}
-                                            </td>
-                                            <td className="px-4 py-3 text-xs">
-                                                <div className="font-semibold text-ink">
-                                                    {r.start_date} → {r.actual_return_date || r.expected_return_date} ({r.rental_days}d)
-                                                </div>
-                                                <div className="tabular text-ink-soft">
-                                                    KM: {num(r.start_odometer_km, 0)} {r.end_odometer_km ? `→ ${num(r.end_odometer_km, 0)}` : `(${r.km_limit_per_day} km/d)`}
-                                                </div>
-                                                {r.security_deposit > 0 && (
-                                                    <div className="text-[11px] font-medium text-sky-700">
-                                                        {t('Deposit')}: {money(r.security_deposit, currency)}
+                                    {filteredRentals.map((r) => {
+                                        const typeMeta = VEHICLE_TYPE_META[r.vehicle?.vehicle_type] || VEHICLE_TYPE_META.other;
+                                        return (
+                                            <tr key={r.id} className="hover:bg-paper/40">
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="font-mono text-xs font-extrabold text-brand-700">{r.rental_no}</span>
+                                                        <span className="rounded-full bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink-soft ring-1 ring-line">
+                                                            {typeMeta.icon} {typeMeta.label}
+                                                        </span>
                                                     </div>
-                                                )}
-                                            </td>
-                                            <td className="tabular px-4 py-3 text-right">
-                                                <div className="font-bold text-ink">{money(r.total_amount, currency)}</div>
-                                                <div className="text-[11px] text-ink-soft">
-                                                    {t('Adv')}: {money(r.advance_paid, currency)} ·{' '}
-                                                    <span className={r.balance_due > 0 && !r.sale_id ? 'font-bold text-saffron-700' : 'text-brand-700'}>
-                                                        {r.sale_id ? `${t('Paid')} (${r.invoice_no})` : `${t('Due')}: ${money(r.balance_due, currency)}`}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <Badge tone={RENTAL_STATUS_TONES[r.status] || 'neutral'}>{r.status}</Badge>
-                                            </td>
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="flex flex-wrap justify-end gap-1.5">
-                                                    {(r.status === 'active' || r.status === 'reserved') && (
-                                                        <Button size="sm" variant="primary" onClick={() => openReturnModal(r)}>
-                                                            {t('Return')}
-                                                        </Button>
+                                                    <div className="mt-0.5 font-bold text-ink">{r.vehicle?.registration_no}</div>
+                                                    <div className="text-xs text-ink-soft">{r.vehicle?.make_model}</div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="font-semibold text-ink">{r.customer_name}</div>
+                                                    <div className="text-xs text-ink-soft">
+                                                        {r.customer_phone || '—'} {r.customer_nic ? `· NIC ${r.customer_nic}` : ''}
+                                                    </div>
+                                                    {r.driving_license_no && <div className="text-[11px] text-ink-soft">DL: {r.driving_license_no}</div>}
+                                                </td>
+                                                <td className="px-4 py-3 text-xs">
+                                                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                                                        <span>
+                                                            {r.start_date} → {r.actual_return_date || r.expected_return_date}
+                                                        </span>
+                                                        <Badge tone="info">{r.rental_days} {t('days')}</Badge>
+                                                        {r.days_remaining !== null && r.days_remaining !== undefined && (
+                                                            <Badge tone={r.days_remaining < 0 ? 'danger' : r.days_remaining === 0 ? 'warn' : 'brand'}>
+                                                                {r.days_remaining < 0
+                                                                    ? `${t('Overdue')} ${Math.abs(r.days_remaining)}d`
+                                                                    : r.days_remaining === 0
+                                                                      ? t('Due Today')
+                                                                      : `${r.days_remaining} ${t('days left')}`}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <div className="tabular mt-0.5 text-ink-soft">
+                                                        KM: {num(r.start_odometer_km, 0)} {r.end_odometer_km ? `→ ${num(r.end_odometer_km, 0)}` : `(${r.km_limit_per_day} km/d)`}
+                                                    </div>
+                                                    {r.security_deposit > 0 && (
+                                                        <div className="text-[11px] font-medium text-sky-700">
+                                                            {t('Deposit')}: {money(r.security_deposit, currency)}
+                                                        </div>
                                                     )}
-                                                    {!r.sale_id && r.status !== 'cancelled' && (
-                                                        <Button size="sm" variant="accent" href={`/pos?rental=${r.id}`}>
-                                                            {t('Bill in POS')}
-                                                        </Button>
-                                                    )}
-                                                    {r.customer_phone && (
-                                                        <a
-                                                            href={buildRentalWhatsApp(r, tenant?.name, currency)}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="inline-flex h-8 items-center rounded-xl border border-emerald-600/30 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
-                                                        >
-                                                            WhatsApp
-                                                        </a>
-                                                    )}
-                                                    {(r.status === 'active' || r.status === 'reserved') && !r.sale_id && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            onClick={() => router.post(`/vehicle/rentals/${r.id}/cancel`, {}, { preserveScroll: true })}
-                                                        >
-                                                            {t('Cancel')}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                </td>
+                                                <td className="tabular px-4 py-3 text-right">
+                                                    <div className="font-bold text-ink">{money(r.total_amount, currency)}</div>
+                                                    <div className="text-[11px] text-ink-soft">
+                                                        {t('Adv')}: {money(r.advance_paid, currency)} ·{' '}
+                                                        <span className={r.balance_due > 0 && !r.sale_id ? 'font-bold text-saffron-700' : 'text-brand-700'}>
+                                                            {r.sale_id ? `${t('Paid')} (${r.invoice_no})` : `${t('Due')}: ${money(r.balance_due, currency)}`}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <Badge tone={RENTAL_STATUS_TONES[r.status] || 'neutral'}>{r.status}</Badge>
+                                                </td>
+                                                <td className="px-4 py-3 text-right">
+                                                    <div className="flex flex-wrap justify-end gap-1.5">
+                                                        {(r.status === 'active' || r.status === 'reserved') && (
+                                                            <Button size="sm" variant="primary" onClick={() => openReturnModal(r)}>
+                                                                {t('Return')}
+                                                            </Button>
+                                                        )}
+                                                        {!r.sale_id && r.status !== 'cancelled' && (
+                                                            <Button size="sm" variant="accent" href={`/pos?rental=${r.id}`}>
+                                                                {t('Bill in POS')}
+                                                            </Button>
+                                                        )}
+                                                        {r.customer_phone && (
+                                                            <a
+                                                                href={buildRentalWhatsApp(r, tenant?.name, currency)}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="inline-flex h-8 items-center rounded-xl border border-emerald-600/30 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                                                            >
+                                                                WhatsApp
+                                                            </a>
+                                                        )}
+                                                        {(r.status === 'active' || r.status === 'reserved') && !r.sale_id && (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                onClick={() => router.post(`/vehicle/rentals/${r.id}/cancel`, {}, { preserveScroll: true })}
+                                                            >
+                                                                {t('Cancel')}
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>
@@ -438,69 +542,80 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
             {/* TAB 2: VEHICLE FLEET REGISTRY */}
             {tab === 'fleet' && (
                 <div>
-                    {vehicles.length === 0 ? (
-                        <Card>
-                            <Empty title={t('No vehicles in your fleet yet')} hint={t('Add cars, vans, bikes, or three-wheelers with daily & extra-KM rates.')} />
+                    {filteredVehicles.length === 0 ? (
+                        <Card className="text-center">
+                            <Empty>{t('No vehicles added yet. Add cars, vans, cabs, three-wheelers, bikes, or lorries with daily & extra-KM rates.')}</Empty>
+                            <Button variant="primary" onClick={openAddVehicle}>
+                                + {t('Add Vehicle')}
+                            </Button>
                         </Card>
                     ) : (
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {vehicles.map((v) => (
-                                <Card key={v.id} className="flex flex-col justify-between">
-                                    <div>
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-extrabold tracking-wider text-amber-300">
-                                                    {v.registration_no}
+                            {filteredVehicles.map((v) => {
+                                const meta = VEHICLE_TYPE_META[v.vehicle_type] || VEHICLE_TYPE_META.other;
+                                return (
+                                    <Card key={v.id} className="flex flex-col justify-between">
+                                        <div>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="inline-flex items-center rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-extrabold tracking-wider text-amber-300">
+                                                            {v.registration_no}
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 ring-1 ring-sky-500/20">
+                                                            {meta.icon} {t(meta.label)}
+                                                        </span>
+                                                    </div>
+                                                    <h3 className="mt-2 text-base font-extrabold text-ink">{v.make_model}</h3>
+                                                    <div className="mt-0.5 text-xs capitalize text-ink-soft">
+                                                        {v.fuel_type} · {v.transmission} {v.year ? `· ${v.year}` : ''}
+                                                    </div>
                                                 </div>
-                                                <h3 className="mt-2 text-base font-extrabold text-ink">{v.make_model}</h3>
-                                                <div className="mt-0.5 text-xs capitalize text-ink-soft">
-                                                    {v.vehicle_type.replace('_', ' ')} · {v.fuel_type} · {v.transmission} {v.year ? `· ${v.year}` : ''}
+                                                <Badge tone={FLEET_STATUS_TONES[v.status] || 'neutral'}>{v.status}</Badge>
+                                            </div>
+
+                                            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-paper p-3 text-xs">
+                                                <div>
+                                                    <div className="text-ink-soft">{t('Daily Rate')}</div>
+                                                    <div className="tabular font-extrabold text-brand-700">{money(v.daily_rate, currency)}</div>
+                                                </div>
+                                                <div>
+                                                    <div className="text-ink-soft">{t('Deposit')}</div>
+                                                    <div className="tabular font-bold text-ink">{money(v.deposit_amount, currency)}</div>
+                                                </div>
+                                                <div>
+                                                    <div className="text-ink-soft">{t('Free KM / Extra')}</div>
+                                                    <div className="tabular font-semibold text-ink">
+                                                        {v.km_limit_per_day} km · +{num(v.extra_km_rate)}/km
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div className="text-ink-soft">{t('Odometer')}</div>
+                                                    <div className="tabular font-semibold text-ink">{num(v.odometer_km, 0)} km</div>
                                                 </div>
                                             </div>
-                                            <Badge tone={FLEET_STATUS_TONES[v.status] || 'neutral'}>{v.status}</Badge>
+
+                                            {(v.insurance_expiry || v.revenue_license_expiry) && (
+                                                <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-ink-soft">
+                                                    {v.insurance_expiry && <span>🛡 Ins: {v.insurance_expiry}</span>}
+                                                    {v.revenue_license_expiry && <span>📄 Rev Lic: {v.revenue_license_expiry}</span>}
+                                                </div>
+                                            )}
                                         </div>
 
-                                        <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-paper p-3 text-xs">
-                                            <div>
-                                                <div className="text-ink-soft">{t('Daily Rate')}</div>
-                                                <div className="tabular font-extrabold text-brand-700">{money(v.daily_rate, currency)}</div>
-                                            </div>
-                                            <div>
-                                                <div className="text-ink-soft">{t('Deposit')}</div>
-                                                <div className="tabular font-bold text-ink">{money(v.deposit_amount, currency)}</div>
-                                            </div>
-                                            <div>
-                                                <div className="text-ink-soft">{t('Free KM / Extra')}</div>
-                                                <div className="tabular font-semibold text-ink">
-                                                    {v.km_limit_per_day} km · +{num(v.extra_km_rate)}/km
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="text-ink-soft">{t('Odometer')}</div>
-                                                <div className="tabular font-semibold text-ink">{num(v.odometer_km, 0)} km</div>
-                                            </div>
-                                        </div>
-
-                                        {(v.insurance_expiry || v.revenue_license_expiry) && (
-                                            <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-ink-soft">
-                                                {v.insurance_expiry && <span>🛡 Ins: {v.insurance_expiry}</span>}
-                                                {v.revenue_license_expiry && <span>📄 Rev Lic: {v.revenue_license_expiry}</span>}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="mt-4 flex items-center justify-end gap-2 border-t border-line/70 pt-3">
-                                        <Button size="sm" variant="secondary" onClick={() => openEditVehicle(v)}>
-                                            {t('Edit')}
-                                        </Button>
-                                        {v.status === 'available' && (
-                                            <Button size="sm" variant="primary" onClick={() => openNewRental(v)}>
-                                                {t('Rent Now')} →
+                                        <div className="mt-4 flex items-center justify-end gap-2 border-t border-line/70 pt-3">
+                                            <Button size="sm" variant="secondary" onClick={() => openEditVehicle(v)}>
+                                                {t('Edit')}
                                             </Button>
-                                        )}
-                                    </div>
-                                </Card>
-                            ))}
+                                            {v.status === 'available' && (
+                                                <Button size="sm" variant="primary" onClick={() => openNewRental(v)}>
+                                                    {t('Rent Now')} →
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </Card>
+                                );
+                            })}
                         </div>
                     )}
                 </div>
@@ -519,10 +634,12 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-4">
-                        <Field label={t('Type')}>
+                        <Field label={t('Vehicle Type')}>
                             <Select value={vehicleForm.data.vehicle_type} onChange={(e) => vehicleForm.setData('vehicle_type', e.target.value)}>
                                 {VEHICLE_TYPES.map((vt) => (
-                                    <option key={vt} value={vt}>{vt.replace('_', ' ')}</option>
+                                    <option key={vt} value={vt}>
+                                        {VEHICLE_TYPE_META[vt].icon} {t(VEHICLE_TYPE_META[vt].label)}
+                                    </option>
                                 ))}
                             </Select>
                         </Field>
@@ -585,7 +702,7 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                 </form>
             </Modal>
 
-            {/* New Vehicle Rental Booking Modal */}
+            {/* New Vehicle Rental Booking Modal (with Rental Days + Date Two-Way Sync) */}
             <Modal open={rentalModal} wide onClose={() => setRentalModal(false)} title={t('New Vehicle Rental Agreement')}>
                 <form onSubmit={submitRental} className="space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -599,11 +716,14 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                                 required
                             >
                                 <option value="">{t('Choose vehicle...')}</option>
-                                {vehicles.map((v) => (
-                                    <option key={v.id} value={v.id}>
-                                        {v.registration_no} — {v.make_model} ({v.status} · {num(v.daily_rate)}/d)
-                                    </option>
-                                ))}
+                                {vehicles.map((v) => {
+                                    const m = VEHICLE_TYPE_META[v.vehicle_type] || VEHICLE_TYPE_META.other;
+                                    return (
+                                        <option key={v.id} value={v.id}>
+                                            {m.icon} {v.registration_no} — {v.make_model} ({m.label} · {v.status} · {num(v.daily_rate)}/d)
+                                        </option>
+                                    );
+                                })}
                             </Select>
                         </Field>
                         <Field label={t('Existing Customer (Optional)')}>
@@ -640,24 +760,84 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                         </Field>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-4">
-                        <Field label={t('Driving License No')}>
-                            <Input value={rentalForm.data.driving_license_no} onChange={(e) => rentalForm.setData('driving_license_no', e.target.value)} placeholder="B4589120" />
-                        </Field>
-                        <Field label={t('Start Date')} error={rentalForm.errors.start_date}>
-                            <Input type="date" value={rentalForm.data.start_date} onChange={(e) => rentalForm.setData('start_date', e.target.value)} required />
-                        </Field>
-                        <Field label={t('Expected Return')} error={rentalForm.errors.expected_return_date}>
-                            <Input type="date" value={rentalForm.data.expected_return_date} onChange={(e) => rentalForm.setData('expected_return_date', e.target.value)} required />
-                        </Field>
-                        <Field label={t('Start Odometer (KM)')}>
-                            <Input type="number" min="0" value={rentalForm.data.start_odometer_km} onChange={(e) => rentalForm.setData('start_odometer_km', e.target.value)} />
-                        </Field>
+                    {/* Prominent Rental Days + Start/Return Dates */}
+                    <div className="rounded-2xl border border-line bg-paper/60 p-3.5">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-ink-soft">
+                                {t('Rental Days')} & {t('Duration')}
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                                {QUICK_DURATIONS.map((d) => (
+                                    <button
+                                        key={d}
+                                        type="button"
+                                        onClick={() => setDaysAndReturnDate(d)}
+                                        className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
+                                            Number(rentalForm.data.rental_days) === d
+                                                ? 'bg-brand-600 text-white shadow-2xs'
+                                                : 'border border-line bg-white text-ink-soft hover:text-ink'
+                                        }`}
+                                    >
+                                        {d === 7 ? '7d (1w)' : d === 30 ? '30d (1m)' : `${d}d`}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-4">
+                            <Field label={t('Rental Days')} error={rentalForm.errors.rental_days}>
+                                <Input
+                                    type="number"
+                                    min="1"
+                                    max="3650"
+                                    value={rentalForm.data.rental_days}
+                                    onChange={(e) => setDaysAndReturnDate(e.target.value)}
+                                    className="tabular font-extrabold text-brand-700"
+                                    required
+                                />
+                            </Field>
+                            <Field label={t('Start Date')} error={rentalForm.errors.start_date}>
+                                <Input
+                                    type="date"
+                                    value={rentalForm.data.start_date}
+                                    onChange={(e) => {
+                                        const nextStart = e.target.value;
+                                        rentalForm.setData((prev) => ({
+                                            ...prev,
+                                            start_date: nextStart,
+                                            expected_return_date: addDaysToDate(nextStart, prev.rental_days),
+                                        }));
+                                    }}
+                                    required
+                                />
+                            </Field>
+                            <Field label={t('Expected Return')} error={rentalForm.errors.expected_return_date}>
+                                <Input
+                                    type="date"
+                                    value={rentalForm.data.expected_return_date}
+                                    onChange={(e) => {
+                                        const nextEnd = e.target.value;
+                                        rentalForm.setData((prev) => ({
+                                            ...prev,
+                                            expected_return_date: nextEnd,
+                                            rental_days: diffDaysBetween(prev.start_date, nextEnd),
+                                        }));
+                                    }}
+                                    required
+                                />
+                            </Field>
+                            <Field label={t('Driving License No')}>
+                                <Input value={rentalForm.data.driving_license_no} onChange={(e) => rentalForm.setData('driving_license_no', e.target.value)} placeholder="B4589120" />
+                            </Field>
+                        </div>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="grid gap-3 sm:grid-cols-5">
                         <Field label={t('Daily Rate (LKR)')}>
                             <Input type="number" min="0" value={rentalForm.data.daily_rate} onChange={(e) => rentalForm.setData('daily_rate', e.target.value)} required />
+                        </Field>
+                        <Field label={t('Start KM')}>
+                            <Input type="number" min="0" value={rentalForm.data.start_odometer_km} onChange={(e) => rentalForm.setData('start_odometer_km', e.target.value)} />
                         </Field>
                         <Field label={t('Security Deposit')}>
                             <Input type="number" min="0" value={rentalForm.data.security_deposit} onChange={(e) => rentalForm.setData('security_deposit', e.target.value)} />
@@ -667,15 +847,22 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                         </Field>
                         <Field label={t('Booking Status')}>
                             <Select value={rentalForm.data.status} onChange={(e) => rentalForm.setData('status', e.target.value)}>
-                                <option value="active">{t('Active (Handed Over)')}</option>
-                                <option value="reserved">{t('Reserved (Upcoming)')}</option>
+                                <option value="active">{t('Active (Out)')}</option>
+                                <option value="reserved">{t('Reserved')}</option>
                             </Select>
                         </Field>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700">
-                        <span>{t('Estimated Rental')} ({rentalPreviewDays} {t('days')} × {num(rentalForm.data.daily_rate)})</span>
-                        <span className="tabular text-lg">{money(rentalPreviewDays * Number(rentalForm.data.daily_rate || 0), currency)}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700">
+                        <span>
+                            {t('Total Rental')} ({activeDaysCount} {t('days')} × {num(rentalForm.data.daily_rate)})
+                        </span>
+                        <div className="tabular flex items-center gap-4">
+                            <span>{money(estimatedRentalTotal, currency)}</span>
+                            <span className="text-xs text-ink-soft">
+                                {t('Balance Due')}: <b className="text-ink">{money(estimatedBalance, currency)}</b>
+                            </span>
+                        </div>
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
@@ -731,6 +918,6 @@ export default function Rentals({ vehicles = [], rentals = [], customers = [], s
                     </form>
                 )}
             </Modal>
-        </AppLayout>
+        </>
     );
 }

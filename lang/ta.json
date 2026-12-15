@@ -525,5 +525,12 @@
     "Copied!": "நகலெடுக்கப்பட்டது!",
     "Open Portal": "திற",
     "Switch Shop": "கடையை மாற்று",
-    "Dedicated Shop Counter Login — sign in directly to this shop.": "இந்த கடைக்கான நேரடி கவுண்டர் உள்நுழைவு."
+    "Dedicated Shop Counter Login — sign in directly to this shop.": "இந்த கடைக்கான நேரடி கவுண்டர் உள்நுழைவு.",
+    "Rental Days": "வாடகை நாட்கள்",
+    "Due Today": "இன்று திரும்பப் பெற",
+    "days left": "நாட்கள் மீதம்",
+    "Overdue": "தாமதம்",
+    "Vehicle Type": "வாகன வகை",
+    "Balance Due": "மீதமுள்ள தொகை",
+    "Add First Vehicle": "முதல் வாகனத்தைச் சேர்க்கவும்"
 }

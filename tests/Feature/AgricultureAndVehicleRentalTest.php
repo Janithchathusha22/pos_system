@@ -53,13 +53,13 @@ class AgricultureAndVehicleRentalTest extends TestCase
 
         $this->assertTrue($owner->tenant->hasFeature('vehicle_rental'));
 
-        // 1. Add Vehicle to Fleet
+        // 1. Add Vehicle to Fleet (supports cab, bus, three_wheeler, tractor, etc.)
         $this->actingAs($owner)
             ->post('/vehicle/fleet', [
                 'registration_no' => 'WP CAB-4582',
-                'make_model' => 'Toyota Aqua 2018',
-                'vehicle_type' => 'car',
-                'fuel_type' => 'hybrid',
+                'make_model' => 'Toyota Hilux Cab',
+                'vehicle_type' => 'cab',
+                'fuel_type' => 'diesel',
                 'transmission' => 'auto',
                 'daily_rate' => 9500,
                 'extra_km_rate' => 100,
@@ -72,7 +72,7 @@ class AgricultureAndVehicleRentalTest extends TestCase
         $vehicle = Vehicle::where('registration_no', 'WP CAB-4582')->firstOrFail();
         $this->assertSame('available', $vehicle->status);
 
-        // 2. Create Rental Agreement (auto-marks vehicle rented)
+        // 2. Create Rental Agreement using explicit rental_days (auto-computes expected_return_date & marks vehicle rented)
         $this->actingAs($owner)
             ->post('/vehicle/rentals', [
                 'vehicle_id' => $vehicle->id,
@@ -81,7 +81,7 @@ class AgricultureAndVehicleRentalTest extends TestCase
                 'customer_nic' => '199512345678',
                 'driving_license_no' => 'B9081234',
                 'start_date' => '2026-12-15',
-                'expected_return_date' => '2026-12-17',
+                'rental_days' => 2,
                 'start_odometer_km' => 50000,
                 'daily_rate' => 9500,
                 'extra_km_rate' => 100,
