@@ -481,7 +481,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                         </button>
                     </div>
                 </header>
-                <main className={fullBleed ? 'flex-1' : 'mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6'}>{children}</main>
+                <main className={fullBleed ? 'min-w-0 flex-1 overflow-hidden' : 'mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6'}>{children}</main>
             </div>
 
             {toast && (

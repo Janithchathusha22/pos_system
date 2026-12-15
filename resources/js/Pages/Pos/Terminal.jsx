@@ -1021,14 +1021,14 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     };
 
     return (
-        <div className="flex h-[calc(100vh-3.5rem)] flex-col lg:flex-row">
+        <div className="flex h-[calc(100vh-3.75rem)] w-full min-w-0 flex-col overflow-hidden lg:flex-row">
             <Head title={t('POS Terminal')} />
 
             {/* ---------------- left: catalog ---------------- */}
-            <section className="flex min-h-0 flex-1 flex-col border-line lg:border-r">
+            <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-line lg:border-r">
                 <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface p-3">
                     <form
-                        className="flex flex-1 items-center gap-2"
+                        className="flex min-w-[180px] flex-1 items-center gap-2"
                         onSubmit={(event) => {
                             event.preventDefault();
                             handleScan(search);
@@ -1459,7 +1459,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             </section>
 
             {/* ---------------- right: cart ---------------- */}
-            <section className="flex max-h-[60vh] w-full flex-col bg-surface lg:max-h-none lg:w-[390px] lg:shrink-0 xl:w-[430px]">
+            <section className="flex max-h-[60vh] w-full flex-col bg-surface lg:max-h-none lg:w-[350px] lg:shrink-0 xl:w-[400px]">
                 <div className="border-b border-line p-3">
                     {table ? (
                         <div className="flex items-center justify-between gap-2">
