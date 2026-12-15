@@ -47,7 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'id', 'name', 'industry', 'plan', 'subscription_status', 'subscription_expires_at',
                 'features', 'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
                 'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number',
-                'pharmacy_license_no', 'receipt_width', 'logo_path', 'default_locale',
+                'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings', 'default_locale',
             ]),
             'branch' => $user?->branch?->only(['id', 'name', 'code', 'address']),
             'branches' => fn () => $user ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],

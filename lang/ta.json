@@ -559,5 +559,19 @@
     "Or type any item name & price above and press Enter.": "அல்லது மேலே எந்த பொருள் பெயர் மற்றும் விலையையும் தட்டச்சு செய்து Enter அழுத்தவும்.",
     "Counter Sale": "கவுண்டர் விற்பனை",
     "Adjustment / Extra": "கூடுதல் / சரிசெய்தல்",
-    "Click to type total": "மொத்தத் தொகையை தட்டச்சு செய்ய கிளிக் செய்க"
+    "Click to type total": "மொத்தத் தொகையை தட்டச்சு செய்ய கிளிக் செய்க",
+    "Invoice & Receipt Designer (Custom Heading & Layout)": "பில் & ரசீது வடிவமைப்பாளர் (தலைப்பு & அமைப்பு)",
+    "Custom Invoice Heading": "தனிப்பயன் பில் தலைப்பு",
+    "Shop Tagline / Sub-heading": "கடை துணைத் தலைப்பு",
+    "Invoice Shop Address": "பில் கடை முகவரி",
+    "Default Print Layout": "இயல்புநிலை அச்சு அமைப்பு",
+    "A4 Invoice": "A4 பில்",
+    "Print A4 Invoice": "A4 பில் அச்சிடு",
+    "Test Print Sample": "மாதிரி பில் அச்சிடு",
+    "Customize Heading": "தலைப்பை மாற்று",
+    "Terms & Conditions": "விதிமுறைகள் & உத்தரவாதம்",
+    "Brand Accent Color": "பிராண்ட் நிறம்",
+    "Customer Signature": "வாடிக்கையாளர் கையொப்பம்",
+    "Authorized Signature": "அங்கீகரிக்கப்பட்ட கையொப்பம்",
+    "Live Invoice Preview": "நேரடி பில் முன்னோட்டம்"
 }

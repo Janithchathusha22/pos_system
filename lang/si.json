@@ -559,5 +559,19 @@
     "Or type any item name & price above and press Enter.": "හෝ ඉහත ඕනෑම අයිතම නමක් සහ මිලක් ටයිප් කර Enter ඔබන්න.",
     "Counter Sale": "කවුන්ටර විකුණුම",
     "Adjustment / Extra": "අමතර / ගැලපුම",
-    "Click to type total": "මුළු මුදල ටයිප් කිරීමට ක්ලික් කරන්න"
+    "Click to type total": "මුළු මුදල ටයිප් කිරීමට ක්ලික් කරන්න",
+    "Invoice & Receipt Designer (Custom Heading & Layout)": "බිල්පත් සහ රිසිට්පත් නිර්මාණය (ශීර්ෂ සහ පිරිසැලසුම)",
+    "Custom Invoice Heading": "අභිරුචි බිල්පත් ශීර්ෂය",
+    "Shop Tagline / Sub-heading": "සාප්පු උප ශීර්ෂය / සටන් පාඨය",
+    "Invoice Shop Address": "බිල්පතේ සාප්පු ලිපිනය",
+    "Default Print Layout": "පෙරනිමි මුද්‍රණ පිරිසැලසුම",
+    "A4 Invoice": "A4 බිල්පත",
+    "Print A4 Invoice": "A4 බිල්පත මුද්‍රණය කරන්න",
+    "Test Print Sample": "නියැදි බිල්පත මුද්‍රණය කරන්න",
+    "Customize Heading": "ශීර්ෂය වෙනස් කරන්න",
+    "Terms & Conditions": "කොන්දේසි සහ වගකීම්",
+    "Brand Accent Color": "වෙළඳ නාම වර්ණය",
+    "Customer Signature": "පාරිභෝගික අත්සන",
+    "Authorized Signature": "බලයලත් අත්සන",
+    "Live Invoice Preview": "සජීවී බිල්පත් පෙරදසුන"
 }

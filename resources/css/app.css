@@ -114,23 +114,47 @@
     50% { opacity: 0.7; box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); }
 }
 
-/* Thermal receipt: printed via the browser so Sinhala/Tamil are rasterised by the OS driver. */
+/* Thermal receipts, A4 invoices, and dosage labels: printed via PrintPortal at document.body root. */
 @media print {
     @page {
-        margin: 0;
-        size: var(--receipt-width, 80mm) auto;
+        margin: 6mm;
     }
 
-    body * {
+    html,
+    body {
+        background: #ffffff !important;
+        background-image: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    body:has(.print-portal) #app {
+        display: none !important;
+    }
+
+    body:has(.print-portal) .print-portal {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+    }
+
+    body:not(:has(.print-portal)) * {
         visibility: hidden;
     }
 
-    .print-area,
-    .print-area * {
+    body:not(:has(.print-portal)) .print-area,
+    body:not(:has(.print-portal)) .print-area * {
         visibility: visible;
     }
 
-    .print-area {
+    body:not(:has(.print-portal)) .print-area {
         position: absolute;
         inset: 0 auto auto 0;
     }

@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import DosageLabels, { formatDosageText } from '../../../Components/DosageLabels';
+import PrintPortal from '../../../Components/PrintPortal';
 import Receipt from '../../../Components/Receipt';
 import WarrantyCertificate from '../../../Components/WarrantyCertificate';
 import { Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Table } from '../../../Components/ui';
@@ -16,6 +17,7 @@ export default function SaleShow({ sale }) {
     const showWarranty = !isPharmacy && Boolean(tenant?.features?.includes('computer') || tenant?.features?.includes('serials'));
     const [printLocale, setPrintLocale] = useState(sale.locale || locale);
     const [printMode, setPrintMode] = useState('receipt'); // 'receipt' | 'labels' | 'warranty'
+    const [receiptLayout, setReceiptLayout] = useState(() => tenant?.invoice_settings?.layout || (Number(tenant?.receipt_width) === 58 ? 'thermal_58' : 'thermal_80'));
     const [voiding, setVoiding] = useState(false);
     const [returning, setReturning] = useState(false);
     const [rxImageModal, setRxImageModal] = useState(false);
@@ -214,19 +216,36 @@ export default function SaleShow({ sale }) {
                                     ))}
                                 </div>
                             </div>
-                            {isPharmacy && (
-                                <div>
-                                    <div className="mb-2 text-xs font-medium text-ink-soft">{t('Preview mode')}</div>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" variant={printMode === 'receipt' ? 'primary' : 'secondary'} onClick={() => setPrintMode('receipt')}>
-                                            {t('Thermal Receipt')}
-                                        </Button>
+                            <div>
+                                <div className="mb-2 text-xs font-medium text-ink-soft">{t('Preview mode')}</div>
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        size="sm"
+                                        variant={printMode === 'receipt' && receiptLayout !== 'a4' ? 'primary' : 'secondary'}
+                                        onClick={() => {
+                                            setPrintMode('receipt');
+                                            setReceiptLayout(Number(tenant?.receipt_width) === 58 ? 'thermal_58' : 'thermal_80');
+                                        }}
+                                    >
+                                        {t('Thermal Receipt')}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant={printMode === 'receipt' && receiptLayout === 'a4' ? 'primary' : 'secondary'}
+                                        onClick={() => {
+                                            setPrintMode('receipt');
+                                            setReceiptLayout('a4');
+                                        }}
+                                    >
+                                        📄 {t('A4 Invoice')}
+                                    </Button>
+                                    {isPharmacy && (
                                         <Button size="sm" variant={printMode === 'labels' ? 'primary' : 'secondary'} onClick={() => setPrintMode('labels')}>
                                             {t('Dosage Labels (50×30mm)')}
                                         </Button>
-                                    </div>
+                                    )}
                                 </div>
-                            )}
+                            </div>
                         </div>
                     </Card>
 
@@ -320,17 +339,39 @@ export default function SaleShow({ sale }) {
 
                 <div className="rounded-xl border border-line bg-white p-3 shadow-sm">
                     {printMode === 'warranty' && showWarranty ? (
-                        <div className="print-area w-[185mm] max-w-full">
+                        <div className="w-[185mm] max-w-full">
                             <WarrantyCertificate sale={sale} />
                         </div>
                     ) : printMode === 'labels' && isPharmacy ? (
-                        <div className="print-area">
-                            <DosageLabels sale={sale} locale={printLocale} />
-                        </div>
+                        <DosageLabels sale={sale} locale={printLocale} />
                     ) : (
-                        <Receipt sale={{ ...sale, locale: printLocale }} tenant={tenant} dictionary={translations} locale={printLocale} />
+                        <Receipt
+                            forPrint
+                            sale={{ ...sale, locale: printLocale }}
+                            tenant={tenant}
+                            dictionary={translations}
+                            locale={printLocale}
+                            layoutOverride={receiptLayout}
+                        />
                     )}
                 </div>
+
+                <PrintPortal>
+                    {printMode === 'warranty' && showWarranty ? (
+                        <WarrantyCertificate sale={sale} />
+                    ) : printMode === 'labels' && isPharmacy ? (
+                        <DosageLabels sale={sale} locale={printLocale} />
+                    ) : (
+                        <Receipt
+                            forPrint
+                            sale={{ ...sale, locale: printLocale }}
+                            tenant={tenant}
+                            dictionary={translations}
+                            locale={printLocale}
+                            layoutOverride={receiptLayout}
+                        />
+                    )}
+                </PrintPortal>
             </div>
 
             <Modal open={returning} wide title={`↩ ${t('Partial Sales Return')} · ${sale.invoice_no}`} onClose={() => setReturning(false)}>

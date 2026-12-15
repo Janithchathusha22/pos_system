@@ -1,15 +1,21 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import PrintPortal from '../../Components/PrintPortal';
+import Receipt, { defaultInvoiceHeading } from '../../Components/Receipt';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 
+const ACCENT_SWATCHES = ['#0f6a5c', '#0f172a', '#4338ca', '#0369a1', '#b45309', '#be123c'];
+
 export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqlite' }) {
     const { t } = useT();
-    const { auth, locales } = usePage().props;
+    const { auth, locales, translations, locale, branch } = usePage().props;
     const [seeding, setSeeding] = useState(false);
     const [copiedPortal, setCopiedPortal] = useState(false);
     const shopPortalUrl = typeof window !== 'undefined' ? `${window.location.origin}/shop/${settings.id}/login` : `/shop/${settings.id}/login`;
     const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
+    const savedInv = settings.invoice_settings ?? {};
+    const defaultHeading = defaultInvoiceHeading(settings.industry, Number(settings.vat_rate) > 0);
     const form = useForm({
         name: settings.name,
         phone: settings.phone ?? '',
@@ -23,9 +29,64 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
         receipt_width: settings.receipt_width,
         receipt_header: settings.receipt_header ?? { en: '', si: '', ta: '' },
         receipt_footer: settings.receipt_footer ?? { en: '', si: '', ta: '' },
+        invoice_settings: {
+            heading: savedInv.heading ?? defaultHeading,
+            subheading: savedInv.subheading ?? '',
+            address: savedInv.address ?? (branch?.address ?? ''),
+            email: savedInv.email ?? '',
+            layout: savedInv.layout ?? (Number(settings.receipt_width) === 58 ? 'thermal_58' : 'thermal_80'),
+            accent_color: savedInv.accent_color ?? '#0f6a5c',
+            terms: savedInv.terms ?? '',
+            show_logo: savedInv.show_logo ?? true,
+            show_cashier: savedInv.show_cashier ?? true,
+            show_customer: savedInv.show_customer ?? true,
+            show_signature: savedInv.show_signature ?? false,
+        },
         features: settings.features ?? [],
     });
     const { data, setData, errors } = form;
+    const inv = data.invoice_settings;
+    const setInv = (patch) => setData('invoice_settings', { ...inv, ...patch });
+
+    const previewTenant = useMemo(() => ({
+        ...settings,
+        name: data.name || settings.name,
+        phone: data.phone,
+        vat_number: data.vat_number,
+        pharmacy_license_no: data.pharmacy_license_no,
+        vat_rate: data.vat_rate,
+        sscl_rate: data.sscl_rate,
+        service_charge_rate: data.service_charge_rate,
+        prices_include_tax: data.prices_include_tax,
+        receipt_width: inv.layout === 'thermal_58' ? 58 : 80,
+        receipt_header: data.receipt_header,
+        receipt_footer: data.receipt_footer,
+        invoice_settings: inv,
+    }), [settings, data, inv]);
+
+    const sampleSale = useMemo(() => ({
+        invoice_no: 'INV-2612-0042',
+        created_at: new Date().toISOString(),
+        locale: data.default_locale || locale,
+        cashier: auth?.user?.name || 'Cashier',
+        branch: branch || { name: 'Main Branch', address: inv.address },
+        customer: { name: 'Kasun Perera', phone: '077 123 4567' },
+        status: 'completed',
+        items: [
+            { name: { en: 'Sample Product / Service' }, unit_name: 'pcs', quantity: 2, unit_price: 2500, discount: 0, line_total: 5000 },
+            { name: { en: 'Express Setup & Testing' }, unit_name: 'pcs', quantity: 1, unit_price: 1500, discount: 0, line_total: 1500 },
+        ],
+        subtotal: 6500,
+        discount: 0,
+        service_charge: 0,
+        vat: 0,
+        sscl: 0,
+        total: 6500,
+        payments: [{ method: 'cash', amount: 7000 }],
+        change: 500,
+    }), [data.default_locale, locale, auth?.user?.name, branch, inv.address]);
+
+    const headingPresets = [defaultHeading, 'TAX INVOICE', 'SALES INVOICE', 'CASH RECEIPT', 'OFFICIAL INVOICE', 'ESTIMATE / QUOTATION'];
 
     const toggleFeature = (feature) =>
         setData('features', data.features.includes(feature) ? data.features.filter((f) => f !== feature) : [...data.features, feature]);
@@ -87,7 +148,14 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                         </div>
                     </Card>
 
-                    <Card title={t('Receipt')}>
+                    <Card
+                        title={t('Invoice & Receipt Designer (Custom Heading & Layout)')}
+                        actions={
+                            <Button type="button" size="sm" variant="secondary" onClick={() => window.print()}>
+                                🖨 {t('Test Print Sample')}
+                            </Button>
+                        }
+                    >
                         <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-paper/50 p-3.5">
                             {settings.logo_path ? (
                                 <img src={settings.logo_path} alt={settings.name} className="h-14 w-auto rounded-lg border border-line bg-white object-contain p-1" />
@@ -98,7 +166,7 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                             )}
                             <div className="flex-1">
                                 <div className="text-xs font-bold text-ink">{t('Thermal Receipt Shop Logo (PNG / JPG)')}</div>
-                                <div className="text-[11px] text-ink-soft">{t('Printed in crisp grayscale at the top of every 80mm / 58mm bill.')}</div>
+                                <div className="text-[11px] text-ink-soft">{t('Printed at the top of Thermal Slips and A4 Business Invoices.')}</div>
                                 <div className="mt-2 flex flex-wrap items-center gap-2">
                                     <input
                                         type="file"
@@ -124,17 +192,150 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                             </div>
                         </div>
 
-                        <Field label={t('Paper width')} className="mb-4 max-w-xs">
-                            <Select value={data.receipt_width} onChange={(e) => setData('receipt_width', Number(e.target.value))}>
-                                <option value={80}>80 mm</option>
-                                <option value={58}>58 mm</option>
-                            </Select>
-                        </Field>
-                        <div className="mb-1 text-xs font-semibold text-ink-soft">{t('Header')}</div>
-                        <TrilingualInput value={data.receipt_header} onChange={(value) => setData('receipt_header', value)} errors={errors} errorKey="receipt_header" />
-                        <div className="mb-1 mt-4 text-xs font-semibold text-ink-soft">{t('Footer')}</div>
-                        <TrilingualInput value={data.receipt_footer} onChange={(value) => setData('receipt_footer', value)} errors={errors} errorKey="receipt_footer" />
+                        <div className="grid gap-6 lg:grid-cols-12">
+                            <div className="space-y-4 lg:col-span-7">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Field label={t('Default Print Layout')} error={errors['invoice_settings.layout']}>
+                                        <Select
+                                            value={inv.layout}
+                                            onChange={(e) => {
+                                                const nextLayout = e.target.value;
+                                                setData((prev) => ({
+                                                    ...prev,
+                                                    receipt_width: nextLayout === 'thermal_58' ? 58 : 80,
+                                                    invoice_settings: { ...prev.invoice_settings, layout: nextLayout },
+                                                }));
+                                            }}
+                                        >
+                                            <option value="thermal_80">80mm {t('Thermal Receipt')}</option>
+                                            <option value="thermal_58">58mm {t('Thermal Receipt')}</option>
+                                            <option value="a4">{t('A4 Invoice')}</option>
+                                        </Select>
+                                    </Field>
+
+                                    <Field label={t('Brand Accent Color')}>
+                                        <div className="flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3">
+                                            {ACCENT_SWATCHES.map((hex) => (
+                                                <button
+                                                    key={hex}
+                                                    type="button"
+                                                    onClick={() => setInv({ accent_color: hex })}
+                                                    className={`size-6 rounded-full border-2 transition ${inv.accent_color === hex ? 'scale-110 border-ink ring-2 ring-brand-500/30' : 'border-white'}`}
+                                                    style={{ backgroundColor: hex }}
+                                                    title={hex}
+                                                />
+                                            ))}
+                                        </div>
+                                    </Field>
+                                </div>
+
+                                <Field label={t('Custom Invoice Heading')} error={errors['invoice_settings.heading']}>
+                                    <Input
+                                        value={inv.heading}
+                                        placeholder={defaultHeading}
+                                        onChange={(e) => setInv({ heading: e.target.value })}
+                                    />
+                                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                        {headingPresets.map((preset) => (
+                                            <button
+                                                key={preset}
+                                                type="button"
+                                                onClick={() => setInv({ heading: preset })}
+                                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                                                    inv.heading === preset
+                                                        ? 'border-brand-600 bg-brand-50 text-brand-700'
+                                                        : 'border-line bg-paper text-ink-soft hover:border-brand-500'
+                                                }`}
+                                            >
+                                                {preset}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </Field>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Field label={t('Shop Tagline / Sub-heading')} error={errors['invoice_settings.subheading']}>
+                                        <Input
+                                            value={inv.subheading}
+                                            placeholder="e.g. Authorized Gaming PC & Laptop Specialists"
+                                            onChange={(e) => setInv({ subheading: e.target.value })}
+                                        />
+                                    </Field>
+                                    <Field label={t('Email / Website')} error={errors['invoice_settings.email']}>
+                                        <Input
+                                            value={inv.email}
+                                            placeholder="sales@yourshop.lk"
+                                            onChange={(e) => setInv({ email: e.target.value })}
+                                        />
+                                    </Field>
+                                </div>
+
+                                <Field label={t('Invoice Shop Address')} error={errors['invoice_settings.address']}>
+                                    <Input
+                                        value={inv.address}
+                                        placeholder="No. 42, Galle Road, Colombo 03"
+                                        onChange={(e) => setInv({ address: e.target.value })}
+                                    />
+                                </Field>
+
+                                <Field label={t('Terms & Conditions')} error={errors['invoice_settings.terms']}>
+                                    <textarea
+                                        rows={2}
+                                        value={inv.terms}
+                                        onChange={(e) => setInv({ terms: e.target.value })}
+                                        placeholder="e.g. Warranty valid only with original invoice & intact warranty seal. No cash refunds."
+                                        className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                                    />
+                                </Field>
+
+                                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-line bg-paper/40 p-3 sm:grid-cols-4">
+                                    <Checkbox label={t('Show Logo')} checked={inv.show_logo} onChange={(e) => setInv({ show_logo: e.target.checked })} />
+                                    <Checkbox label={t('Show Cashier')} checked={inv.show_cashier} onChange={(e) => setInv({ show_cashier: e.target.checked })} />
+                                    <Checkbox label={t('Show Customer')} checked={inv.show_customer} onChange={(e) => setInv({ show_customer: e.target.checked })} />
+                                    <Checkbox label={t('Signature Lines')} checked={inv.show_signature} onChange={(e) => setInv({ show_signature: e.target.checked })} />
+                                </div>
+
+                                <div>
+                                    <div className="mb-1 text-xs font-semibold text-ink-soft">{t('Header')} (EN / සිං / தமிழ்)</div>
+                                    <TrilingualInput value={data.receipt_header} onChange={(value) => setData('receipt_header', value)} errors={errors} errorKey="receipt_header" />
+                                </div>
+                                <div>
+                                    <div className="mb-1 text-xs font-semibold text-ink-soft">{t('Footer')} (EN / සිං / தமிழ்)</div>
+                                    <TrilingualInput value={data.receipt_footer} onChange={(value) => setData('receipt_footer', value)} errors={errors} errorKey="receipt_footer" />
+                                </div>
+                            </div>
+
+                            <div className="lg:col-span-5">
+                                <div className="mb-2 flex items-center justify-between">
+                                    <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('Live Invoice Preview')}</span>
+                                    <span className="rounded-full bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-ink-soft ring-1 ring-line">
+                                        {inv.layout === 'a4' ? 'A4 Invoice' : inv.layout === 'thermal_58' ? '58mm Thermal' : '80mm Thermal'}
+                                    </span>
+                                </div>
+                                <div className="max-h-[600px] overflow-auto rounded-2xl border border-line bg-slate-100 p-3 shadow-inner">
+                                    <div className={inv.layout === 'a4' ? 'origin-top-left scale-[0.55] w-[794px]' : 'origin-top scale-[0.72]'}>
+                                        <Receipt
+                                            forPrint
+                                            sale={sampleSale}
+                                            tenant={previewTenant}
+                                            dictionary={translations}
+                                            locale={data.default_locale || locale}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </Card>
+
+                    <PrintPortal>
+                        <Receipt
+                            forPrint
+                            sale={sampleSale}
+                            tenant={previewTenant}
+                            dictionary={translations}
+                            locale={data.default_locale || locale}
+                        />
+                    </PrintPortal>
 
                     <Card title={t('Modules (feature flags)')}>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

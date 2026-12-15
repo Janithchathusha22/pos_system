@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'name', 'industry', 'plan', 'subscription_status', 'subscription_expires_at',
     'features', 'default_locale', 'currency', 'vat_rate', 'sscl_rate',
     'service_charge_rate', 'prices_include_tax', 'receipt_header', 'receipt_footer',
-    'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width', 'logo_path',
+    'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings',
 ])]
 class Tenant extends Model
 {
@@ -28,6 +28,7 @@ class Tenant extends Model
             'features' => 'array',
             'receipt_header' => 'array',
             'receipt_footer' => 'array',
+            'invoice_settings' => 'array',
             'vat_rate' => 'decimal:2',
             'sscl_rate' => 'decimal:2',
             'service_charge_rate' => 'decimal:2',

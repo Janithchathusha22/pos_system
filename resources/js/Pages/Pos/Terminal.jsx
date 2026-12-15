@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DosageLabels, { formatDosageText } from '../../Components/DosageLabels';
+import PrintPortal from '../../Components/PrintPortal';
 import Receipt from '../../Components/Receipt';
 import WarrantyCertificate from '../../Components/WarrantyCertificate';
 import { Badge, Button, Field, Input, Modal, Select } from '../../Components/ui';
@@ -186,6 +187,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [receipt, setReceipt] = useState(null);
     const [waPhone, setWaPhone] = useState('');
     const [printMode, setPrintMode] = useState('receipt');
+    const [receiptLayout, setReceiptLayout] = useState(() => tenant?.invoice_settings?.layout || (Number(tenant?.receipt_width) === 58 ? 'thermal_58' : 'thermal_80'));
     const [labelLocale, setLabelLocale] = useState(locale);
     const [message, setMessage] = useState(null);
     const [quickName, setQuickName] = useState('');
@@ -2732,7 +2734,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                 />
             )}
 
-            {/* Receipt & Trilingual Dosage Label Print Modal */}
+            {/* Receipt, A4 Invoice & Trilingual Dosage Label Print Modal */}
             {receipt && (
                 <Modal open wide title={`${t('Sale complete')} · ${receipt.invoice_no}`} onClose={() => (setReceipt(null), focusSearch())}>
                     {Number(receipt.change) > 0 && (
@@ -2742,26 +2744,50 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                         </div>
                     )}
 
-                    {isPharmacy && (
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <div className="inline-flex rounded-lg border border-line bg-paper p-0.5">
-                                <button
-                                    type="button"
-                                    onClick={() => setPrintMode('receipt')}
-                                    className={`rounded-md px-3 py-1 text-xs font-semibold ${printMode === 'receipt' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
-                                >
-                                    {t('Thermal Receipt')}
-                                </button>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex flex-wrap rounded-xl border border-line bg-paper p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPrintMode('receipt');
+                                    setReceiptLayout(Number(tenant?.receipt_width) === 58 ? 'thermal_58' : 'thermal_80');
+                                }}
+                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'receipt' && receiptLayout !== 'a4' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                {t('Thermal Receipt')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPrintMode('receipt');
+                                    setReceiptLayout('a4');
+                                }}
+                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'receipt' && receiptLayout === 'a4' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                            >
+                                📄 {t('A4 Invoice')}
+                            </button>
+                            {isPharmacy && (
                                 <button
                                     type="button"
                                     onClick={() => setPrintMode('labels')}
-                                    className={`rounded-md px-3 py-1 text-xs font-semibold ${printMode === 'labels' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                                    className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'labels' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
                                 >
                                     {t('Dosage Labels (50×30mm)')}
                                 </button>
-                            </div>
+                            )}
+                            {showWarranty && !isPharmacy && (
+                                <button
+                                    type="button"
+                                    onClick={() => setPrintMode('warranty')}
+                                    className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'warranty' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
+                                >
+                                    🛡 {t('Warranty Certificate')}
+                                </button>
+                            )}
+                        </div>
 
-                            {printMode === 'labels' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {isPharmacy && printMode === 'labels' && (
                                 <div className="inline-flex gap-1">
                                     {[
                                         ['en', 'EN'],
@@ -2779,79 +2805,74 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                                     ))}
                                 </div>
                             )}
+                            {auth?.user?.is_owner && (
+                                <Link
+                                    href="/settings/shop"
+                                    className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink-soft hover:border-brand-500 hover:text-brand-700"
+                                >
+                                    ⚙ {t('Customize Heading')}
+                                </Link>
+                            )}
                         </div>
-                    )}
-
-                    {showWarranty && !isPharmacy && (
-                        <div className="mb-3 inline-flex rounded-xl border border-line bg-paper p-0.5">
-                            <button
-                                type="button"
-                                onClick={() => setPrintMode('receipt')}
-                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'receipt' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
-                            >
-                                {t('Thermal Receipt')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setPrintMode('warranty')}
-                                className={`rounded-lg px-3 py-1 text-xs font-semibold ${printMode === 'warranty' ? 'bg-surface text-ink shadow-xs' : 'text-ink-soft'}`}
-                            >
-                                🛡 {t('Warranty Certificate')}
-                            </button>
-                        </div>
-                    )}
+                    </div>
 
                     <div className="max-h-[48vh] overflow-y-auto rounded-lg border border-line bg-paper p-4">
                         {printMode === 'warranty' ? (
-                            <div className="print-area">
-                                <WarrantyCertificate sale={receipt} />
-                            </div>
+                            <WarrantyCertificate sale={receipt} />
                         ) : printMode === 'labels' ? (
-                            <div className="print-area">
-                                <DosageLabels sale={receipt} locale={labelLocale} />
-                            </div>
+                            <DosageLabels sale={receipt} locale={labelLocale} />
                         ) : (
-                            <div className="origin-top scale-[0.75]" style={{ marginBottom: '-25%' }}>
-                                <Receipt sale={receipt} tenant={tenant} dictionary={translations} locale={locale} />
+                            <div className={receiptLayout === 'a4' ? 'origin-top-left scale-[0.72] w-[794px]' : 'origin-top scale-[0.75]'} style={{ marginBottom: '-25%' }}>
+                                <Receipt forPrint sale={receipt} tenant={tenant} dictionary={translations} locale={locale} layoutOverride={receiptLayout} />
                             </div>
                         )}
                     </div>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-50/70 p-2.5">
-                            <Input
-                                value={waPhone}
-                                onChange={(e) => setWaPhone(e.target.value)}
-                                placeholder={t('Customer WhatsApp (e.g. 0771234567) — optional')}
-                                className="h-9 flex-1 bg-white text-xs"
-                            />
-                            <a
-                                href={buildSaleWhatsAppUrl(receipt, tenant, waPhone)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
-                            >
-                                💬 {t('Send Bill on WhatsApp')}
-                            </a>
-                        </div>
+                    <PrintPortal>
+                        {printMode === 'warranty' ? (
+                            <WarrantyCertificate sale={receipt} />
+                        ) : printMode === 'labels' ? (
+                            <DosageLabels sale={receipt} locale={labelLocale} />
+                        ) : (
+                            <Receipt forPrint sale={receipt} tenant={tenant} dictionary={translations} locale={locale} layoutOverride={receiptLayout} />
+                        )}
+                    </PrintPortal>
 
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            <Button variant="secondary" className="flex-1" onClick={() => triggerPrint('receipt')}>
-                                {t('Print Receipt')}
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-50/70 p-2.5">
+                        <Input
+                            value={waPhone}
+                            onChange={(e) => setWaPhone(e.target.value)}
+                            placeholder={t('Customer WhatsApp (e.g. 0771234567) — optional')}
+                            className="h-9 flex-1 bg-white text-xs"
+                        />
+                        <a
+                            href={buildSaleWhatsAppUrl(receipt, tenant, waPhone)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                        >
+                            💬 {t('Send Bill on WhatsApp')}
+                        </a>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <Button variant="secondary" className="flex-1" onClick={() => triggerPrint('receipt')}>
+                            {receiptLayout === 'a4' ? t('Print A4 Invoice') : t('Print Receipt')}
+                        </Button>
+                        {isPharmacy && (
+                            <Button variant="accent" className="flex-1" onClick={() => triggerPrint('labels')}>
+                                {t('Print Dosage Labels')}
                             </Button>
-                            {isPharmacy && (
-                                <Button variant="accent" className="flex-1" onClick={() => triggerPrint('labels')}>
-                                    {t('Print Dosage Labels')}
-                                </Button>
-                            )}
-                            {showWarranty && !isPharmacy && (
-                                <Button variant="dark" className="flex-1" onClick={() => triggerPrint('warranty')}>
-                                    🛡 {t('Print Warranty Certificate')}
-                                </Button>
-                            )}
-                            <Button className="flex-1" autoFocus onClick={() => (setReceipt(null), focusSearch())}>
-                                {t('New sale')}
+                        )}
+                        {showWarranty && !isPharmacy && (
+                            <Button variant="dark" className="flex-1" onClick={() => triggerPrint('warranty')}>
+                                🛡 {t('Print Warranty Certificate')}
                             </Button>
-                        </div>
+                        )}
+                        <Button className="flex-1" autoFocus onClick={() => (setReceipt(null), focusSearch())}>
+                            {t('New sale')}
+                        </Button>
+                    </div>
                 </Modal>
             )}
         </div>
