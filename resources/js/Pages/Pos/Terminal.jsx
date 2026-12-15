@@ -193,6 +193,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const [quickPrice, setQuickPrice] = useState('');
     const [quickOpen, setQuickOpen] = useState(false);
     const [quickHighlight, setQuickHighlight] = useState(0);
+    const [subtotalEditing, setSubtotalEditing] = useState(false);
+    const [subtotalDraft, setSubtotalDraft] = useState('');
     const [totalEditing, setTotalEditing] = useState(false);
     const [totalDraft, setTotalDraft] = useState('');
     const searchRef = useRef(null);
@@ -200,6 +202,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const quickNameRef = useRef(null);
     const quickQtyRef = useRef(null);
     const quickPriceRef = useRef(null);
+    const subtotalInputRef = useRef(null);
     const totalInputRef = useRef(null);
 
     const focusSearch = useCallback(() => setTimeout(() => searchRef.current?.focus(), 0), []);
@@ -239,24 +242,31 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         setPending(await pendingCount());
     }, [notify, t]);
 
+    const runSyncRef = useRef(runSync);
+    runSyncRef.current = runSync;
+
     useEffect(() => {
         refreshCatalog();
         pendingCount().then(setPending);
         const goOnline = () => {
             setOnline(true);
-            runSync().then(refreshCatalog);
+            runSyncRef.current().then(refreshCatalog);
         };
         const goOffline = () => setOnline(false);
         window.addEventListener('online', goOnline);
         window.addEventListener('offline', goOffline);
-        const heartbeat = setInterval(() => navigator.onLine && pendingCount().then((count) => count > 0 && runSync()), 30000);
-        focusSearch();
+        const heartbeat = setInterval(() => navigator.onLine && pendingCount().then((count) => count > 0 && runSyncRef.current()), 30000);
         return () => {
             window.removeEventListener('online', goOnline);
             window.removeEventListener('offline', goOffline);
             clearInterval(heartbeat);
         };
-    }, [refreshCatalog, runSync, focusSearch]);
+    }, [refreshCatalog]);
+
+    useEffect(() => {
+        focusSearch();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const productsById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog.products]);
 
@@ -579,14 +589,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         resetQuickEntry();
     };
 
-    const handleTotalFocus = () => {
-        setTotalEditing(true);
-        setTotalDraft(totals.total > 0 ? String(totals.total) : '');
-        setTimeout(() => totalInputRef.current?.select(), 0);
-    };
-
-    const handleTotalChange = (rawValue) => {
-        setTotalDraft(rawValue);
+    const upsertExpressCounterLine = (rawValue) => {
         const isExpressQuickCart = cart.length === 0 || (cart.length === 1 && cart[0].is_quick_total);
         if (!isExpressQuickCart) return;
 
@@ -625,6 +628,78 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         setActiveKey(expressLine.key);
     };
 
+    const commitTargetAmount = (target) => {
+        if (target <= totals.subtotal) {
+            setCartDiscount(round2(totals.subtotal - target));
+            setDiscountPin('');
+            return;
+        }
+        setCartDiscount(0);
+        setDiscountPin('');
+        const extra = round2(target - totals.subtotal);
+        if (extra > 0) {
+            const label = t('Adjustment / Extra');
+            const adjLine = {
+                key: uuid(),
+                product_id: null,
+                custom_name: label,
+                variant_id: null,
+                unit_id: null,
+                product_batch_id: null,
+                sold_unit_type: null,
+                name: { en: label, si: label, ta: label },
+                unit_name: 'pcs',
+                list_price: extra,
+                price: extra,
+                price_overridden: true,
+                quantity: 1,
+                discount: 0,
+                serials: [],
+                dosage_instruction_json: null,
+                note: '',
+                is_taxable: true,
+                send_to_kitchen: false,
+                kot_sent: 0,
+            };
+            setCart((current) => [...current, adjLine]);
+            setActiveKey(adjLine.key);
+        }
+    };
+
+    const handleSubtotalFocus = () => {
+        setSubtotalEditing(true);
+        setSubtotalDraft(totals.subtotal > 0 ? String(totals.subtotal) : '');
+        setTimeout(() => subtotalInputRef.current?.select(), 0);
+    };
+
+    const handleSubtotalChange = (rawValue) => {
+        setSubtotalDraft(rawValue);
+        upsertExpressCounterLine(rawValue);
+    };
+
+    const commitSubtotalEdit = () => {
+        const wasEditing = subtotalEditing;
+        setSubtotalEditing(false);
+        if (!wasEditing) return;
+
+        const isRealCart = cart.length > 0 && !(cart.length === 1 && cart[0].is_quick_total);
+        if (!isRealCart || subtotalDraft.trim() === '') return;
+
+        const target = round2(Math.max(0, Number(subtotalDraft) || 0));
+        if (target !== totals.subtotal) commitTargetAmount(target);
+    };
+
+    const handleTotalFocus = () => {
+        setTotalEditing(true);
+        setTotalDraft(totals.total > 0 ? String(totals.total) : '');
+        setTimeout(() => totalInputRef.current?.select(), 0);
+    };
+
+    const handleTotalChange = (rawValue) => {
+        setTotalDraft(rawValue);
+        upsertExpressCounterLine(rawValue);
+    };
+
     const commitTotalEdit = () => {
         const wasEditing = totalEditing;
         setTotalEditing(false);
@@ -633,42 +708,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         const isRealCart = cart.length > 0 && !(cart.length === 1 && cart[0].is_quick_total);
         if (!isRealCart || totalDraft.trim() === '') return;
 
-        const target = round2(Math.max(0, Number(totalDraft) || 0));
-        if (target <= totals.subtotal) {
-            setCartDiscount(round2(totals.subtotal - target));
-            setDiscountPin('');
-        } else {
-            setCartDiscount(0);
-            setDiscountPin('');
-            const extra = round2(target - totals.subtotal);
-            if (extra > 0) {
-                const label = t('Adjustment / Extra');
-                const adjLine = {
-                    key: uuid(),
-                    product_id: null,
-                    custom_name: label,
-                    variant_id: null,
-                    unit_id: null,
-                    product_batch_id: null,
-                    sold_unit_type: null,
-                    name: { en: label, si: label, ta: label },
-                    unit_name: 'pcs',
-                    list_price: extra,
-                    price: extra,
-                    price_overridden: true,
-                    quantity: 1,
-                    discount: 0,
-                    serials: [],
-                    dosage_instruction_json: null,
-                    note: '',
-                    is_taxable: true,
-                    send_to_kitchen: false,
-                    kot_sent: 0,
-                };
-                setCart((current) => [...current, adjLine]);
-                setActiveKey(adjLine.key);
-            }
-        }
+        commitTargetAmount(round2(Math.max(0, Number(totalDraft) || 0)));
     };
 
     const updateLine = (key, changes) => setCart((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
@@ -743,6 +783,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
         setLinkedRepair(null);
         setLinkedRental(null);
         setLinkedGymMember(null);
+        setSubtotalEditing(false);
+        setSubtotalDraft('');
         setTotalEditing(false);
         setTotalDraft('');
         setRxData({ doctor_id: '', doctor_name_manual: '', slmc_no: '', image_path: '', notes: '' });
@@ -2121,7 +2163,35 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
 
                 <div className="border-t border-line p-3">
                     <dl className="tabular space-y-1 text-sm">
-                        <TotalRow label={t('Subtotal')} value={totals.subtotal} />
+                        <div className="flex items-center justify-between">
+                            <dt className="text-ink-soft">{t('Subtotal')}</dt>
+                            <dd>
+                                <input
+                                    ref={subtotalInputRef}
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    value={subtotalEditing ? subtotalDraft : (totals.subtotal > 0 ? Number(totals.subtotal).toFixed(2) : '')}
+                                    onFocus={handleSubtotalFocus}
+                                    onChange={(e) => handleSubtotalChange(e.target.value)}
+                                    onBlur={commitSubtotalEdit}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                        } else if (e.key === 'Escape') {
+                                            e.preventDefault();
+                                            setSubtotalEditing(false);
+                                            setSubtotalDraft('');
+                                            e.currentTarget.blur();
+                                        }
+                                    }}
+                                    placeholder="0"
+                                    aria-label={t('Subtotal')}
+                                    className="tabular h-8 w-28 rounded-lg border border-transparent bg-paper/50 px-2.5 text-right text-sm font-semibold text-ink outline-none transition hover:border-line focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
+                                />
+                            </dd>
+                        </div>
                         <div className="flex items-center justify-between">
                             <dt className="flex items-center gap-1.5 text-ink-soft">
                                 <span>{t('Discount')}</span>

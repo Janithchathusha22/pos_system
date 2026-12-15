@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { useCallback } from 'react';
 
 /**
  * Picks a value from a trilingual JSONB field with fallback: locale -> en -> first non-empty.
@@ -24,9 +25,7 @@ export function translate(dictionary, key, replacements = {}) {
  */
 export function useT() {
     const { translations, locale } = usePage().props;
-    return {
-        locale,
-        t: (key, replacements) => translate(translations, key, replacements),
-        tr: (field, forceLocale) => pick(field, forceLocale || locale),
-    };
+    const t = useCallback((key, replacements) => translate(translations, key, replacements), [translations]);
+    const tr = useCallback((field, forceLocale) => pick(field, forceLocale || locale), [locale]);
+    return { locale, t, tr };
 }
