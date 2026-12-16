@@ -573,5 +573,13 @@
     "Brand Accent Color": "වෙළඳ නාම වර්ණය",
     "Customer Signature": "පාරිභෝගික අත්සන",
     "Authorized Signature": "බලයලත් අත්සන",
-    "Live Invoice Preview": "සජීවී බිල්පත් පෙරදසුන"
+    "Live Invoice Preview": "සජීවී බිල්පත් පෙරදසුන",
+    "clinic": "වෛද්‍ය මධ්‍යස්ථානය සහ චැනල්",
+    "salon": "සැලෝන් සහ රූපලාවණ්‍යාගාරය",
+    "Doctor Channeling": "වෛද්‍ය චැනල් කිරීම",
+    "Consultations": "වෛද්‍ය උපදේශන",
+    "Salon Appointments": "සැලෝන් වේලාවන්",
+    "Salon Booking": "සැලෝන් වෙන්කිරීම",
+    "Channeling Queue": "චැනල් පෝලිම",
+    "Stylists & Commissions": "රූපලාවණ්‍ය ශිල්පීන් සහ කොමිස්"
 }

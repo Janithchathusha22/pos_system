@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\ClinicAppointment;
+use App\Models\ClinicConsultation;
 use App\Models\Customer;
 use App\Models\Doctor;
+use App\Models\DoctorSession;
 use App\Models\Expense;
 use App\Models\GymAttendance;
 use App\Models\GymIotDevice;
@@ -14,6 +17,8 @@ use App\Models\PcBuildQuote;
 use App\Models\Product;
 use App\Models\RepairJob;
 use App\Models\RestaurantTable;
+use App\Models\SalonAppointment;
+use App\Models\SalonStylist;
 use App\Models\SerialNumber;
 use App\Models\Supplier;
 use App\Models\User;
@@ -601,6 +606,18 @@ class SampleDataSeederService
                 ['sku' => 'GEAR-GLV', 'type' => 'standard', 'unit' => 'pair', 'cost' => 1400, 'price' => 2200, 'stock' => 25, 'cat' => 3, 'name' => ['en' => 'Leather Gym Lifting Gloves', 'si' => 'ව්‍යායාම අත්වැසුම්', 'ta' => 'ஜிம் கையுறைகள்']],
                 ['sku' => 'DRK-WTR', 'type' => 'standard', 'unit' => 'btl', 'cost' => 90, 'price' => 150, 'stock' => 100, 'cat' => 4, 'name' => ['en' => 'Chilled Mineral Water 1L', 'si' => 'සිසිල් ජලය 1L', 'ta' => 'குளிர்ந்த நீர் 1L']],
             ],
+            'clinic' => [
+                ['sku' => 'CLN-CHAN-GEN', 'type' => 'service', 'cost' => 0, 'price' => 2000, 'cat' => 0, 'name' => ['en' => 'OPD Doctor Channeling Fee', 'si' => 'වෛද්‍ය චැනල් ගාස්තුව', 'ta' => 'மருத்துவர் ஆலோசனைக் கட்டணம்']],
+                ['sku' => 'CLN-ECG-TEST', 'type' => 'service', 'cost' => 500, 'price' => 1800, 'cat' => 2, 'name' => ['en' => '12-Lead Digital ECG Test', 'si' => 'ECG පරීක්ෂණය', 'ta' => 'ECG பரிசோதனை']],
+                ['sku' => 'CLN-FBS-TEST', 'type' => 'service', 'cost' => 250, 'price' => 750, 'cat' => 2, 'name' => ['en' => 'Fasting Blood Sugar (FBS) Lab Test', 'si' => 'රුධිර සීනි පරීක්ෂණය', 'ta' => 'இரத்த சர்க்கரை சோதனை']],
+                ['sku' => 'CLN-NEB-CARE', 'type' => 'service', 'cost' => 200, 'price' => 950, 'cat' => 3, 'name' => ['en' => 'Nebulizer & Nursing Dressing', 'si' => 'නෙබියුලයිසර් සහ සත්කාර', 'ta' => 'நெபுலைசர் சிகிச்சை']],
+            ],
+            'salon' => [
+                ['sku' => 'SLN-HAIRCUT', 'type' => 'service', 'cost' => 0, 'price' => 1800, 'cat' => 0, 'name' => ['en' => 'Executive Haircut & Blow Dry', 'si' => 'කොණ්ඩා කැපීම සහ සැකසීම', 'ta' => 'முடி வெட்டுதல் & ஸ்டைலிங்']],
+                ['sku' => 'SLN-COLOR-FULL', 'type' => 'service', 'cost' => 1800, 'price' => 6500, 'cat' => 0, 'name' => ['en' => 'Hair Coloring & Gloss Treatment', 'si' => 'හිසකෙස් වර්ණ ගැන්වීම', 'ta' => 'முடி சாயம் & சிகிச்சை']],
+                ['sku' => 'SLN-FACIAL-GLD', 'type' => 'service', 'cost' => 1200, 'price' => 4500, 'cat' => 1, 'name' => ['en' => 'Gold Glow Facial & Cleanup', 'si' => 'ගෝල්ඩ් ෆේෂල් සත්කාරය', 'ta' => 'தங்க முகம் பராமரிப்பு']],
+                ['sku' => 'SLN-SERUM-100', 'type' => 'standard', 'unit' => 'btl', 'cost' => 1650, 'price' => 2600, 'stock' => 18, 'cat' => 4, 'name' => ['en' => 'Argan Oil Anti-Frizz Serum 100ml', 'si' => 'ආර්ගන් හෙයාර් සීරම් 100ml', 'ta' => 'ஆர்கன் ஹேர் சீரம் 100ml']],
+            ],
         ];
 
         $rows = $presets[$industry] ?? [
@@ -868,6 +885,171 @@ class SampleDataSeederService
             }
 
             $stats['extras'] += 7;
+        }
+
+        if ($industry === 'clinic' && Schema::hasTable('doctor_sessions') && DoctorSession::where('branch_id', $branchId)->count() === 0) {
+            $doc1 = Doctor::firstOrCreate(
+                ['tenant_id' => $tenantId, 'slmc_reg_no' => 'SLMC-24810'],
+                ['name' => 'Dr. Asiri Indrajith', 'specialization' => 'Consultant Physician (MBBS, MD)', 'hospital' => 'National Hospital', 'phone' => '0772211334', 'is_active' => true]
+            );
+            $doc2 = Doctor::firstOrCreate(
+                ['tenant_id' => $tenantId, 'slmc_reg_no' => 'SLMC-31904'],
+                ['name' => 'Dr. Nethmi Perera', 'specialization' => 'Paediatrician (DCH, MD)', 'hospital' => 'Lady Ridgeway', 'phone' => '0713344556', 'is_active' => true]
+            );
+
+            $sess1 = DoctorSession::create([
+                'branch_id' => $branchId,
+                'doctor_id' => $doc1->id,
+                'title' => 'Evening OPD & General Channeling',
+                'session_date' => today()->toDateString(),
+                'start_time' => '16:30',
+                'end_time' => '19:30',
+                'room_no' => 'Room 01',
+                'doctor_fee' => 2000,
+                'clinic_fee' => 500,
+                'max_tokens' => 25,
+                'status' => 'in_progress',
+            ]);
+            DoctorSession::create([
+                'branch_id' => $branchId,
+                'doctor_id' => $doc2->id,
+                'title' => 'Child Care & Vaccination Clinic',
+                'session_date' => today()->addDay()->toDateString(),
+                'start_time' => '09:00',
+                'end_time' => '12:00',
+                'room_no' => 'Room 02',
+                'doctor_fee' => 2200,
+                'clinic_fee' => 500,
+                'max_tokens' => 20,
+                'status' => 'scheduled',
+            ]);
+
+            if (Schema::hasTable('clinic_appointments')) {
+                $appt1 = ClinicAppointment::create([
+                    'branch_id' => $branchId,
+                    'doctor_session_id' => $sess1->id,
+                    'doctor_id' => $doc1->id,
+                    'customer_id' => $c1->id,
+                    'appointment_no' => 'CHN-'.now()->format('ymd').'-001',
+                    'patient_code' => 'M'.str_pad((string) $c1->id, 4, '0', STR_PAD_LEFT),
+                    'patient_name' => $c1->name,
+                    'patient_phone' => $c1->phone ?? '0771112233',
+                    'patient_age' => 34,
+                    'patient_gender' => 'female',
+                    'appointment_date' => today()->toDateString(),
+                    'token_no' => 1,
+                    'status' => 'completed',
+                    'payment_status' => 'unpaid',
+                    'total_fee' => 2500,
+                    'source' => 'counter',
+                ]);
+                ClinicAppointment::create([
+                    'branch_id' => $branchId,
+                    'doctor_session_id' => $sess1->id,
+                    'doctor_id' => $doc1->id,
+                    'customer_id' => $c2->id,
+                    'appointment_no' => 'CHN-'.now()->format('ymd').'-002',
+                    'patient_code' => 'M'.str_pad((string) $c2->id, 4, '0', STR_PAD_LEFT),
+                    'patient_name' => $c2->name,
+                    'patient_phone' => $c2->phone ?? '0712223344',
+                    'patient_age' => 41,
+                    'patient_gender' => 'male',
+                    'appointment_date' => today()->toDateString(),
+                    'token_no' => 2,
+                    'status' => 'checked_in',
+                    'payment_status' => 'unpaid',
+                    'total_fee' => 2500,
+                    'source' => 'online',
+                    'checked_in_at' => now()->subMinutes(15),
+                ]);
+
+                if (Schema::hasTable('clinic_consultations')) {
+                    ClinicConsultation::create([
+                        'branch_id' => $branchId,
+                        'clinic_appointment_id' => $appt1->id,
+                        'doctor_id' => $doc1->id,
+                        'customer_id' => $c1->id,
+                        'user_id' => $owner->id,
+                        'consultation_no' => 'CNS-0001',
+                        'patient_code' => $appt1->patient_code,
+                        'patient_name' => $c1->name,
+                        'vitals_json' => ['bp' => '120/80', 'temp_c' => '37.1', 'pulse' => '76', 'weight_kg' => '58'],
+                        'symptoms' => 'Mild fever and seasonal throat irritation for 2 days',
+                        'diagnosis' => 'Acute Upper Respiratory Tract Infection (URTI)',
+                        'medications_json' => [
+                            ['name' => 'Paracetamol 500mg', 'dosage' => '1-1-1 After Meal', 'duration' => '5 days'],
+                            ['name' => 'Cetirizine 10mg', 'dosage' => '0-0-1 Night', 'duration' => '5 days'],
+                        ],
+                        'lab_notes' => 'Hydration & rest advised. Review if fever persists > 72h.',
+                        'follow_up_date' => today()->addDays(5)->toDateString(),
+                        'consulted_at' => now()->subHour(),
+                    ]);
+                }
+            }
+
+            $stats['extras'] += 5;
+        }
+
+        if ($industry === 'salon' && Schema::hasTable('salon_stylists') && SalonStylist::where('branch_id', $branchId)->count() === 0) {
+            $st1 = SalonStylist::create([
+                'branch_id' => $branchId,
+                'name' => 'Dilini Jayawardena',
+                'phone' => '0774455667',
+                'specialty' => 'Bridal, Coloring & Keratin Expert',
+                'commission_rate' => 25,
+                'working_hours' => '09:00 - 19:00',
+                'is_active' => true,
+            ]);
+            $st2 = SalonStylist::create([
+                'branch_id' => $branchId,
+                'name' => 'Kavin Fernando',
+                'phone' => '0718899001',
+                'specialty' => 'Precision Cuts & Men\'s Grooming',
+                'commission_rate' => 20,
+                'working_hours' => '10:00 - 20:00',
+                'is_active' => true,
+            ]);
+
+            if (Schema::hasTable('salon_appointments')) {
+                SalonAppointment::create([
+                    'branch_id' => $branchId,
+                    'salon_stylist_id' => $st1->id,
+                    'customer_id' => $c1->id,
+                    'booking_no' => 'SLN-'.now()->format('ymd').'-001',
+                    'client_name' => $c1->name,
+                    'client_phone' => $c1->phone ?? '0771112233',
+                    'service_name' => 'Gold Glow Facial & Cleanup',
+                    'appointment_date' => today()->toDateString(),
+                    'start_time' => '11:00',
+                    'end_time' => '12:00',
+                    'duration_minutes' => 60,
+                    'price' => 4500,
+                    'commission_amount' => 1125,
+                    'status' => 'in_chair',
+                    'payment_status' => 'unpaid',
+                    'source' => 'counter',
+                ]);
+                SalonAppointment::create([
+                    'branch_id' => $branchId,
+                    'salon_stylist_id' => $st2->id,
+                    'customer_id' => $c2->id,
+                    'booking_no' => 'SLN-'.now()->format('ymd').'-002',
+                    'client_name' => $c2->name,
+                    'client_phone' => $c2->phone ?? '0712223344',
+                    'service_name' => 'Executive Haircut & Beard Trim',
+                    'appointment_date' => today()->toDateString(),
+                    'start_time' => '14:30',
+                    'end_time' => '15:15',
+                    'duration_minutes' => 45,
+                    'price' => 2200,
+                    'commission_amount' => 440,
+                    'status' => 'confirmed',
+                    'payment_status' => 'unpaid',
+                    'source' => 'online',
+                ]);
+            }
+
+            $stats['extras'] += 4;
         }
 
         if ($firstProduct !== null) {

@@ -100,6 +100,22 @@ const INDUSTRIES = [
         soft: 'bg-rose-50 text-rose-700',
         desc: 'Member fee reminders, workout schedules, ZKTeco/ESP32 fingerprint door lock webhook & Member Self-Login Portal.',
     },
+    {
+        key: 'clinic',
+        name: 'Medical Clinic & Channeling',
+        badge: 'Doctor + QR ID',
+        tone: 'from-teal-600 to-indigo-600',
+        soft: 'bg-teal-50 text-teal-700',
+        desc: 'Doctor channeling token queue, vitals & consultations, Patient QR ID cards, online patient booking & dispensary POS.',
+    },
+    {
+        key: 'salon',
+        name: 'Salon, Barber & Spa',
+        badge: 'Bookings + Staff',
+        tone: 'from-fuchsia-600 to-rose-600',
+        soft: 'bg-fuchsia-50 text-fuchsia-700',
+        desc: 'Stylist time-slot appointments with overlap protection, staff commissions, WhatsApp reminders & online client booking.',
+    },
 ];
 
 const CAPABILITIES = [
@@ -331,14 +347,14 @@ export default function Landing() {
                 </div>
             </section>
 
-            {/* 12 Industry Showcase Grid */}
+            {/* 14 Industry Showcase Grid */}
             <section id="industries" className="mx-auto max-w-7xl px-4 py-16 lg:px-8">
                 <div className="mx-auto max-w-2xl text-center">
                     <span className="inline-flex rounded-full bg-brand-50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.16em] text-brand-700 ring-1 ring-brand-500/20">
                         Built Around Your Workflow
                     </span>
                     <h2 className="mt-3 text-3xl font-black tracking-tight text-ink sm:text-4xl">
-                        One platform. <span className="text-brand-600">12 tailored industry suites.</span>
+                        One platform. <span className="text-brand-600">14 tailored industry suites.</span>
                     </h2>
                     <p className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base">
                         Choose your business type at sign-up and ALTRIX automatically configures your billing screens, stock controls, and printouts.

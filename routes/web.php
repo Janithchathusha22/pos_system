@@ -4,6 +4,9 @@ use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterShopController;
+use App\Http\Controllers\Clinic\ClinicBookingPortalController;
+use App\Http\Controllers\Clinic\ClinicChannelingController;
+use App\Http\Controllers\Clinic\ClinicConsultationController;
 use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
@@ -31,6 +34,8 @@ use App\Http\Controllers\Pos\ShiftController;
 use App\Http\Controllers\Pos\TerminalController;
 use App\Http\Controllers\PreferenceController;
 use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Salon\SalonBookingPortalController;
+use App\Http\Controllers\Salon\SalonController;
 use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\BranchController;
@@ -62,6 +67,12 @@ Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:1
 Route::get('/gym/{tenant}/portal', [GymPortalController::class, 'show'])->name('gym.portal.show');
 Route::post('/gym/{tenant}/portal/login', [GymPortalController::class, 'login'])->name('gym.portal.login')->middleware('throttle:15,1');
 Route::post('/gym/{tenant}/portal/logout', [GymPortalController::class, 'logout'])->name('gym.portal.logout');
+
+// Public Doctor Channeling & Salon Booking Portals.
+Route::get('/clinic/{tenant}/book', [ClinicBookingPortalController::class, 'show'])->name('clinic.book.show');
+Route::post('/clinic/{tenant}/book', [ClinicBookingPortalController::class, 'book'])->name('clinic.book.store')->middleware('throttle:15,1');
+Route::get('/salon/{tenant}/book', [SalonBookingPortalController::class, 'show'])->name('salon.book.show');
+Route::post('/salon/{tenant}/book', [SalonBookingPortalController::class, 'book'])->name('salon.book.store')->middleware('throttle:15,1');
 
 // Available to both guests and authenticated owners (+ Create Shop button).
 Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
@@ -160,6 +171,28 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::post('/iot/devices', [GymIotController::class, 'storeDevice'])->name('iot.devices.store');
         Route::delete('/iot/devices/{device}', [GymIotController::class, 'destroyDevice'])->name('iot.devices.destroy');
         Route::post('/iot/simulate', [GymIotController::class, 'simulateCheckin'])->name('iot.simulate');
+    });
+
+    /* ---------------- Medical Clinic & Doctor Channeling module ---------------- */
+    Route::prefix('clinic')->name('clinic.')->middleware('feature:clinic')->group(function () {
+        Route::get('/channeling', [ClinicChannelingController::class, 'index'])->name('channeling.index');
+        Route::post('/doctors', [ClinicChannelingController::class, 'storeDoctor'])->name('doctors.store');
+        Route::post('/sessions', [ClinicChannelingController::class, 'storeSession'])->name('sessions.store');
+        Route::patch('/sessions/{session}/status', [ClinicChannelingController::class, 'updateSessionStatus'])->name('sessions.status');
+        Route::post('/appointments', [ClinicChannelingController::class, 'storeAppointment'])->name('appointments.store');
+        Route::patch('/appointments/{appointment}/status', [ClinicChannelingController::class, 'updateAppointmentStatus'])->name('appointments.status');
+        Route::get('/consultations', [ClinicConsultationController::class, 'index'])->name('consultations.index');
+        Route::post('/consultations', [ClinicConsultationController::class, 'store'])->name('consultations.store');
+    });
+
+    /* ---------------- Salon, Barber & Spa module ---------------- */
+    Route::prefix('salon')->name('salon.')->middleware('feature:salon')->group(function () {
+        Route::get('/appointments', [SalonController::class, 'index'])->name('appointments.index');
+        Route::post('/appointments', [SalonController::class, 'storeAppointment'])->name('appointments.store');
+        Route::patch('/appointments/{appointment}/status', [SalonController::class, 'updateAppointmentStatus'])->name('appointments.status');
+        Route::post('/stylists', [SalonController::class, 'storeStylist'])->name('stylists.store');
+        Route::put('/stylists/{stylist}', [SalonController::class, 'updateStylist'])->name('stylists.update');
+        Route::delete('/stylists/{stylist}', [SalonController::class, 'destroyStylist'])->name('stylists.destroy');
     });
 
     /* ---------------- Catalog & Inventory module ---------------- */

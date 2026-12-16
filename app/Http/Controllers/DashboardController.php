@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClinicAppointment;
+use App\Models\ClinicConsultation;
+use App\Models\Customer;
+use App\Models\DoctorSession;
 use App\Models\Expense;
 use App\Models\GymAttendance;
 use App\Models\GymMember;
@@ -12,6 +16,8 @@ use App\Models\ProductBatch;
 use App\Models\RepairJob;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SalonAppointment;
+use App\Models\SalonStylist;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
 use App\Models\Vehicle;
@@ -246,6 +252,87 @@ class DashboardController extends Controller
             ];
         }
 
+        $clinicOps = null;
+        if ($user->tenant->hasFeature('clinic') && Schema::hasTable('clinic_appointments')) {
+            $today = today();
+            $clinicOps = [
+                'total_patients' => Customer::where('tenant_id', $user->tenant_id)->count(),
+                'today_bookings' => ClinicAppointment::where('branch_id', $branchId)->whereDate('appointment_date', $today)->where('status', '!=', 'cancelled')->count(),
+                'waiting_queue' => ClinicAppointment::where('branch_id', $branchId)->whereDate('appointment_date', $today)->whereIn('status', ['booked', 'checked_in'])->count(),
+                'consultations_total' => Schema::hasTable('clinic_consultations')
+                    ? ClinicConsultation::where('branch_id', $branchId)->count()
+                    : 0,
+                'active_sessions' => Schema::hasTable('doctor_sessions')
+                    ? DoctorSession::where('branch_id', $branchId)->whereDate('session_date', '>=', $today)->whereIn('status', ['scheduled', 'in_progress'])->count()
+                    : 0,
+                'recent_consultations' => Schema::hasTable('clinic_consultations')
+                    ? ClinicConsultation::with('doctor:id,name')
+                        ->where('branch_id', $branchId)
+                        ->latest('consulted_at')
+                        ->limit(5)
+                        ->get()
+                        ->map(fn (ClinicConsultation $c) => [
+                            'id' => $c->id,
+                            'consultation_no' => $c->consultation_no,
+                            'patient_code' => $c->patient_code,
+                            'patient_name' => $c->patient_name,
+                            'doctor_name' => $c->doctor?->name,
+                            'diagnosis' => $c->diagnosis,
+                            'consulted_at' => $c->consulted_at?->toIso8601String(),
+                        ])
+                    : [],
+                'today_queue' => ClinicAppointment::with('doctor:id,name')
+                    ->where('branch_id', $branchId)
+                    ->whereDate('appointment_date', $today)
+                    ->where('status', '!=', 'cancelled')
+                    ->orderBy('token_no')
+                    ->limit(6)
+                    ->get()
+                    ->map(fn (ClinicAppointment $a) => [
+                        'id' => $a->id,
+                        'token_no' => $a->token_no,
+                        'patient_code' => $a->patient_code,
+                        'patient_name' => $a->patient_name,
+                        'doctor_name' => $a->doctor?->name,
+                        'status' => $a->status,
+                        'payment_status' => $a->payment_status,
+                        'total_fee' => (float) $a->total_fee,
+                    ]),
+            ];
+        }
+
+        $salonOps = null;
+        if ($user->tenant->hasFeature('salon') && Schema::hasTable('salon_appointments')) {
+            $today = today();
+            $salonOps = [
+                'today_bookings' => SalonAppointment::where('branch_id', $branchId)->whereDate('appointment_date', $today)->where('status', '!=', 'cancelled')->count(),
+                'in_chair' => SalonAppointment::where('branch_id', $branchId)->whereDate('appointment_date', $today)->where('status', 'in_chair')->count(),
+                'completed_today' => SalonAppointment::where('branch_id', $branchId)->whereDate('appointment_date', $today)->where('status', 'completed')->count(),
+                'active_stylists' => Schema::hasTable('salon_stylists')
+                    ? SalonStylist::where('branch_id', $branchId)->where('is_active', true)->count()
+                    : 0,
+                'upcoming' => SalonAppointment::with('stylist:id,name')
+                    ->where('branch_id', $branchId)
+                    ->whereDate('appointment_date', '>=', $today)
+                    ->whereNotIn('status', ['cancelled', 'completed'])
+                    ->orderBy('appointment_date')
+                    ->orderBy('start_time')
+                    ->limit(6)
+                    ->get()
+                    ->map(fn (SalonAppointment $a) => [
+                        'id' => $a->id,
+                        'booking_no' => $a->booking_no,
+                        'client_name' => $a->client_name,
+                        'service_name' => $a->service_name,
+                        'stylist_name' => $a->stylist?->name,
+                        'appointment_date' => $a->appointment_date?->toDateString(),
+                        'start_time' => $a->start_time,
+                        'price' => (float) $a->price,
+                        'status' => $a->status,
+                    ]),
+            ];
+        }
+
         return Inertia::render('Dashboard', [
             'productCount' => Product::where('is_active', true)->count(),
             'stats' => [
@@ -266,6 +353,8 @@ class DashboardController extends Controller
             'computerOps' => $computerOps,
             'vehicleOps' => $vehicleOps,
             'gymOps' => $gymOps,
+            'clinicOps' => $clinicOps,
+            'salonOps' => $salonOps,
             'recentSales' => Sale::where('branch_id', $branchId)->latest()->limit(6)->get(['id', 'invoice_no', 'total', 'status', 'created_at']),
         ]);
     }

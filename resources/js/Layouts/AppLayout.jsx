@@ -113,6 +113,20 @@ function NavIcon({ name, active }) {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
             );
+        case 'clinic':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3m-11 0h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm7 4v5m-2.5-2.5h5" />
+                </svg>
+            );
+        case 'salon':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <circle cx="6.5" cy="7.5" r="2.5" />
+                    <circle cx="6.5" cy="16.5" r="2.5" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.7 9.2L20 18M8.7 14.8L20 6" />
+                </svg>
+            );
         default:
             return (
                 <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
@@ -126,6 +140,8 @@ function navigation(t, features, isManager, isOwner) {
     const has = (feature) => features.includes(feature);
     const isPharmacy = has('pharmacy');
     const isComputer = has('computer');
+    const isClinic = has('clinic');
+    const isSalon = has('salon');
 
     if (isComputer) {
         return [
@@ -163,6 +179,8 @@ function navigation(t, features, isManager, isOwner) {
         return [
             { label: t('Dashboard'), href: '/dashboard', match: '/dashboard', icon: 'dashboard' },
             { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true, icon: 'pos' },
+            isClinic && { label: t('Doctor Channeling'), href: '/clinic/channeling', match: '/clinic/channeling', icon: 'clinic' },
+            isClinic && { label: t('Consultations'), href: '/clinic/consultations', match: '/clinic/consultations', icon: 'rx' },
             { label: t('Sales'), href: '/pos/sales', match: '/pos/sales', icon: 'sales' },
             { label: t('Prescriptions (Rx)'), href: '/pharmacy/prescriptions', match: '/pharmacy/prescriptions', icon: 'rx' },
             { label: t('Doctors'), href: '/pharmacy/doctors', match: '/pharmacy/doctors', icon: 'users' },
@@ -196,6 +214,9 @@ function navigation(t, features, isManager, isOwner) {
     return [
         { label: t('Dashboard'), href: '/dashboard', match: '/dashboard', icon: 'dashboard' },
         { label: t('POS Terminal'), href: '/pos', match: '/pos', exact: true, icon: 'pos' },
+        isClinic && { label: t('Doctor Channeling'), href: '/clinic/channeling', match: '/clinic/channeling', icon: 'clinic' },
+        isClinic && { label: t('Consultations'), href: '/clinic/consultations', match: '/clinic/consultations', icon: 'rx' },
+        isSalon && { label: t('Salon Appointments'), href: '/salon/appointments', match: '/salon/appointments', icon: 'salon' },
         has('gym') && { label: t('Gym Members'), href: '/gym/members', match: '/gym/members', icon: 'users' },
         has('gym') && { label: t('Schedules & Classes'), href: '/gym/schedules', match: '/gym/schedules', icon: 'shift' },
         has('gym') && { label: t('IoT Fingerprint'), href: '/gym/iot', match: '/gym/iot', icon: 'shield' },

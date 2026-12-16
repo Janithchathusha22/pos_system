@@ -181,6 +181,36 @@ export const INDUSTRY_THEMES = {
             { label: 'IoT Fingerprint', href: '/gym/iot', icon: '🔐' },
         ],
     },
+    clinic: {
+        label: 'Medical Clinic & Channeling',
+        icon: '🩺',
+        gradient: 'from-teal-600 to-indigo-600',
+        pill: 'bg-teal-50 text-teal-700 ring-teal-600/20',
+        activeNav: 'bg-teal-50 text-teal-800 shadow-[inset_0_0_0_1px_rgba(13,148,136,0.2)]',
+        dot: 'bg-teal-600',
+        searchPlaceholder: 'Search Medicines, Lab Tests, Channeling Fees, or Scan Barcode — F2',
+        cartTitle: 'Clinic & Dispensary Cart',
+        emptyCart: 'Scan medicines, select lab tests, or bill a Doctor Channeling token.',
+        shortcuts: [
+            { label: 'Channeling', href: '/clinic/channeling', icon: '🩺' },
+            { label: 'Consultations', href: '/clinic/consultations', icon: '📋' },
+        ],
+    },
+    salon: {
+        label: 'Salon, Barber & Spa',
+        icon: '💇',
+        gradient: 'from-fuchsia-600 to-rose-600',
+        pill: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-600/20',
+        activeNav: 'bg-fuchsia-50 text-fuchsia-800 shadow-[inset_0_0_0_1px_rgba(192,38,211,0.2)]',
+        dot: 'bg-fuchsia-600',
+        searchPlaceholder: 'Search Salon Services, Bridal Packages, Hair Serums, or Scan — F2',
+        cartTitle: 'Salon & Spa Billing Cart',
+        emptyCart: 'Tap salon services/products or load an appointment to checkout.',
+        shortcuts: [
+            { label: 'Appointments', href: '/salon/appointments', icon: '📅' },
+            { label: 'Customers', href: '/pos/customers', icon: '⭐' },
+        ],
+    },
 };
 
 export function getIndustryTheme(industry) {

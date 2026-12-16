@@ -4,7 +4,7 @@ import { Button, Field, Input } from '../../Components/ui';
 import { LanguageSwitcher } from '../../Layouts/AppLayout';
 import { useT } from '../../lib/i18n';
 
-const INDUSTRY_ORDER = ['computer', 'pharmacy', 'gym', 'vehicle', 'agriculture', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
+const INDUSTRY_ORDER = ['computer', 'pharmacy', 'clinic', 'salon', 'gym', 'vehicle', 'agriculture', 'restaurant', 'supermarket', 'grocery', 'phone', 'hotel', 'clothing', 'hardware'];
 
 const INDUSTRY_META = {
     computer: {
@@ -139,6 +139,28 @@ const INDUSTRY_META = {
         placeholder: 'e.g. Iron Pulse Fitness & Gym',
         defaultTitle: 'IRON PULSE FITNESS & GYM',
     },
+    clinic: {
+        badge: 'Clinical & Channelling',
+        gradient: 'from-teal-600 to-indigo-600',
+        softBg: 'bg-teal-50 text-teal-700 ring-teal-600/20',
+        activeCard: 'border-teal-600 bg-gradient-to-br from-teal-50/85 via-white to-indigo-50/50 ring-2 ring-teal-600/25 shadow-[0_14px_34px_-14px_rgba(13,148,136,0.35)]',
+        dot: 'bg-teal-600',
+        tagline: 'Doctor channeling token queue, vitals & consultations, Patient QR ID cards & online booking.',
+        highlights: ['Doctor Channeling Queue', 'Vitals & Consultations', 'Patient QR ID & Online Book'],
+        placeholder: 'e.g. Aspire Family Medical Center',
+        defaultTitle: 'ASPIRE FAMILY MEDICAL',
+    },
+    salon: {
+        badge: 'Beauty & Appointments',
+        gradient: 'from-fuchsia-600 to-rose-600',
+        softBg: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-600/20',
+        activeCard: 'border-fuchsia-600 bg-gradient-to-br from-fuchsia-50/85 via-white to-rose-50/50 ring-2 ring-fuchsia-600/25 shadow-[0_14px_34px_-14px_rgba(192,38,211,0.35)]',
+        dot: 'bg-fuchsia-600',
+        tagline: 'Stylist time-slot bookings, double-booking guard, commissions & client online portal.',
+        highlights: ['Stylist Commissions', 'Time-Slot Booking', 'Online Client Portal'],
+        placeholder: 'e.g. Aura Hair & Bridal Salon',
+        defaultTitle: 'AURA HAIR & BRIDAL SALON',
+    },
 };
 
 function IndustryIcon({ type, active }) {
@@ -215,6 +237,20 @@ function IndustryIcon({ type, active }) {
             return (
                 <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 7v10m11-10v10M3.5 9v6m17-6v6M6.5 12h11" />
+                </svg>
+            );
+        case 'clinic':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3m-11 0h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm7 4v5m-2.5-2.5h5" />
+                </svg>
+            );
+        case 'salon':
+            return (
+                <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                    <circle cx="6.5" cy="7.5" r="2.5" />
+                    <circle cx="6.5" cy="16.5" r="2.5" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.7 9.2L20 18M8.7 14.8L20 6" />
                 </svg>
             );
         default:
@@ -361,6 +397,32 @@ function LiveIndustryReceiptBody({ industry, locale }) {
                     </div>
                     <div className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 font-sans text-[10px] font-bold text-rose-700 ring-1 ring-rose-600/20">
                         🏋️ Fingerprint FP-101 Active · Valid 30 Days
+                    </div>
+                </div>
+            );
+        case 'clinic':
+            return (
+                <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between font-bold">
+                        <span>Doctor Channeling · Token #04</span>
+                        <span className="tabular">2,500.00</span>
+                    </div>
+                    <div className="text-[10px] text-ink-soft">Dr. Asiri Indrajith · Room 01 · Patient M0001</div>
+                    <div className="mt-1.5 rounded-lg bg-teal-50 px-2 py-1 font-sans text-[10px] font-bold text-teal-700 ring-1 ring-teal-600/20">
+                        🩺 Vitals + Consultation CNS-0007 Recorded
+                    </div>
+                </div>
+            );
+        case 'salon':
+            return (
+                <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between font-bold">
+                        <span>Gold Glow Facial + Blow Dry</span>
+                        <span className="tabular">4,500.00</span>
+                    </div>
+                    <div className="text-[10px] text-ink-soft">Stylist: Dilini · Booking SLN-001 (11:00–12:00)</div>
+                    <div className="mt-1.5 rounded-lg bg-fuchsia-50 px-2 py-1 font-sans text-[10px] font-bold text-fuchsia-700 ring-1 ring-fuchsia-600/20">
+                        💇 Slot Confirmed · Stylist Commission Synced
                     </div>
                 </div>
             );

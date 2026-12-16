@@ -4,6 +4,7 @@ namespace App\Services\Pos;
 
 use App\Events\SaleCompleted;
 use App\Models\CashShift;
+use App\Models\ClinicAppointment;
 use App\Models\Customer;
 use App\Models\Doctor;
 use App\Models\GymMember;
@@ -13,6 +14,7 @@ use App\Models\Product;
 use App\Models\RepairJob;
 use App\Models\RestaurantTable;
 use App\Models\Sale;
+use App\Models\SalonAppointment;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VehicleRental;
@@ -187,6 +189,16 @@ class CheckoutService
                         'next_payment_due' => $newExpiry->toDateString(),
                     ]);
                 }
+            }
+
+            if (! empty($payload['clinic_appointment_id']) && Schema::hasTable('clinic_appointments')) {
+                ClinicAppointment::whereKey((int) $payload['clinic_appointment_id'])
+                    ->update(['payment_status' => 'paid', 'sale_id' => $sale->id]);
+            }
+
+            if (! empty($payload['salon_appointment_id']) && Schema::hasTable('salon_appointments')) {
+                SalonAppointment::whereKey((int) $payload['salon_appointment_id'])
+                    ->update(['payment_status' => 'paid', 'status' => 'completed', 'sale_id' => $sale->id]);
             }
 
             SaleCompleted::dispatch($sale->load('items', 'payments'));

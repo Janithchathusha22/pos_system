@@ -573,5 +573,13 @@
     "Brand Accent Color": "பிராண்ட் நிறம்",
     "Customer Signature": "வாடிக்கையாளர் கையொப்பம்",
     "Authorized Signature": "அங்கீகரிக்கப்பட்ட கையொப்பம்",
-    "Live Invoice Preview": "நேரடி பில் முன்னோட்டம்"
+    "Live Invoice Preview": "நேரடி பில் முன்னோட்டம்",
+    "clinic": "மருத்துவமனை & சேனலிங்",
+    "salon": "சலூன் & அழகு நிலையம்",
+    "Doctor Channeling": "மருத்துவர் சேனலிங்",
+    "Consultations": "மருத்துவ ஆலோசனைகள்",
+    "Salon Appointments": "சலூன் முன்பதிவுகள்",
+    "Salon Booking": "சலூன் முன்பதிவு",
+    "Channeling Queue": "சேனலிங் வரிசை",
+    "Stylists & Commissions": "சிகை அலங்காரர்கள் & கமிஷன்"
 }

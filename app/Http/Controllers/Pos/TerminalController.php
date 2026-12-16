@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\ClinicAppointment;
 use App\Models\Customer;
 use App\Models\Doctor;
 use App\Models\GymMember;
 use App\Models\PcBuildQuote;
+use App\Models\Prescription;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\RepairJob;
 use App\Models\RestaurantTable;
 use App\Models\Sale;
+use App\Models\SalonAppointment;
 use App\Models\SerialNumber;
 use App\Models\StockBatch;
 use App\Models\StockLevel;
@@ -52,6 +55,14 @@ class TerminalController extends Controller
             ? GymMember::find($request->integer('gym_member'))
             : null;
 
+        $clinicAppointment = ($request->integer('clinic_appointment') && Schema::hasTable('clinic_appointments'))
+            ? ClinicAppointment::with('doctor:id,name,specialization')->find($request->integer('clinic_appointment'))
+            : null;
+
+        $salonAppointment = ($request->integer('salon_appointment') && Schema::hasTable('salon_appointments'))
+            ? SalonAppointment::with('stylist:id,name')->find($request->integer('salon_appointment'))
+            : null;
+
         return Inertia::render('Pos/Terminal', [
             'shift' => $shifts->current($request->user())?->only(['id', 'opened_at', 'opening_float']),
             'table' => $table?->only(['id', 'name', 'zone', 'open_order']),
@@ -62,7 +73,15 @@ class TerminalController extends Controller
                 'vehicle_label' => trim(($rental->vehicle?->registration_no ?? '').' '.($rental->vehicle?->make_model ?? '')),
             ] : null,
             'gymMember' => $gymMember?->only(['id', 'member_code', 'full_name', 'plan_name', 'plan_fee', 'plan_days', 'customer_id']),
-            'serviceProductId' => ($quote || $repair || $rental || $gymMember)
+            'clinicAppointment' => $clinicAppointment ? [
+                ...$clinicAppointment->only(['id', 'appointment_no', 'patient_code', 'patient_name', 'token_no', 'total_fee', 'customer_id']),
+                'doctor_name' => $clinicAppointment->doctor?->name,
+            ] : null,
+            'salonAppointment' => $salonAppointment ? [
+                ...$salonAppointment->only(['id', 'booking_no', 'client_name', 'service_name', 'price', 'customer_id']),
+                'stylist_name' => $salonAppointment->stylist?->name,
+            ] : null,
+            'serviceProductId' => ($quote || $repair || $rental || $gymMember || $clinicAppointment || $salonAppointment)
                 ? Product::where('type', 'service')->where('is_active', true)->value('id')
                 : null,
         ]);

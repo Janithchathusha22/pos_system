@@ -18,6 +18,8 @@ return [
         'pharmacy' => 'Clinical Pharmacy Suite (Rx, Controlled Drugs, Dosage Labels)',
         'vehicle_rental' => 'Vehicle Fleet & Rental Agreements (Daily/KM billing, Deposits & Returns)',
         'gym' => 'Gym & Fitness Suite (Members, Payment Reminders, Schedules, IoT Fingerprint)',
+        'clinic' => 'Medical Clinic & Doctor Channeling (Token Queue, Vitals, Consultations, Patient QR & Booking)',
+        'salon' => 'Salon, Barber & Spa Suite (Stylists, Commissions, Time-Slot Calendar & Online Booking)',
         'tables' => 'Restaurant floor map & table orders',
         'kitchen' => 'Kitchen Order Tickets (KOT) & Kitchen Display (KDS)',
         'service_charge' => 'Service charge on bills',
@@ -159,6 +161,29 @@ return [
                 ['en' => 'Personal Training', 'si' => 'පුද්ගලික පුහුණු සේවා', 'ta' => 'தனிப்பட்ட பயிற்சி'],
                 ['en' => 'Gym Gear & Apparel', 'si' => 'ව්‍යායාම උපකරණ සහ ඇඳුම්', 'ta' => 'ஜிம் உபகரணங்கள் & ஆடைகள்'],
                 ['en' => 'Energy Drinks & Water', 'si' => 'ශක්තිජනක පාන සහ ජලය', 'ta' => 'ஆற்றல் பானங்கள் & நீர்'],
+            ],
+        ],
+
+        'clinic' => [
+            'features' => ['clinic', 'pharmacy', 'batches', 'multi_unit', 'credit_ledger'],
+            'settings' => ['vat_rate' => 0],
+            'categories' => [
+                ['en' => 'Channeling & Consultation Fees', 'si' => 'වෛද්‍ය ගාස්තු සහ චැනල් සේවා', 'ta' => 'மருத்துவர் ஆலோசனைக் கட்டணம்'],
+                ['en' => 'Dispensary & Rx Medicines', 'si' => 'ඖෂධ සහ බෙහෙත් වට්ටෝරු', 'ta' => 'மருந்தகம் & மருந்துகள்'],
+                ['en' => 'Lab Tests & Diagnostics', 'si' => 'රසායනාගාර පරීක්ෂණ', 'ta' => 'ஆய்வக சோதனைகள்'],
+                ['en' => 'Medical Consumables & First Aid', 'si' => 'වෛද්‍ය උපකරණ සහ ප්‍රථමාධාර', 'ta' => 'மருத்துவப் பொருட்கள்'],
+            ],
+        ],
+
+        'salon' => [
+            'features' => ['salon', 'loyalty', 'credit_ledger'],
+            'settings' => ['vat_rate' => 0],
+            'categories' => [
+                ['en' => 'Haircuts, Styling & Coloring', 'si' => 'කොණ්ඩා කැපීම් සහ වර්ණ ගැන්වීම්', 'ta' => 'முடி வெட்டுதல் & சாயம்'],
+                ['en' => 'Facial, Skincare & Spa', 'si' => 'මුහුණු සත්කාර සහ ස්පා', 'ta' => 'முகம் & ஸ்பா பராமரிப்பு'],
+                ['en' => 'Bridal & Dressing Packages', 'si' => 'මනාලියන් හැඩගැන්වීමේ පැකේජ', 'ta' => 'மணப்பெண் அலங்காரம்'],
+                ['en' => 'Beard, Nails & Grooming', 'si' => 'රැවුල, නිය සහ සැරසිලි', 'ta' => 'தாடி & நகம் பராமரிப்பு'],
+                ['en' => 'Hair & Skin Retail Products', 'si' => 'රූපලාවණ්‍ය නිෂ්පාදන', 'ta' => 'அழகுசாதனப் பொருட்கள்'],
             ],
         ],
     ],

@@ -9,6 +9,8 @@ export function defaultInvoiceHeading(industry, hasVat = false) {
         phone: 'MOBILE & WARRANTY INVOICE',
         vehicle: 'VEHICLE & RENTAL INVOICE',
         gym: 'FITNESS MEMBERSHIP RECEIPT',
+        clinic: 'CLINICAL & CHANNELING RECEIPT',
+        salon: 'SALON & SPA INVOICE',
         hotel: 'GUEST BILL / TAX INVOICE',
         restaurant: 'GUEST BILL / TAX INVOICE',
         agriculture: 'AGRO SUPPLIES INVOICE',

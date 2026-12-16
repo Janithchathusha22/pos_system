@@ -5,7 +5,7 @@ import { useT } from '../lib/i18n';
 import { getPosShortcuts } from '../lib/posShortcuts';
 import { money, num } from '../lib/util';
 
-export default function Dashboard({ productCount = 1, stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps, vehicleOps, gymOps }) {
+export default function Dashboard({ productCount = 1, stats, last7, topProducts, lowStock, expiring, expiryTabs, recentSales, computerOps, vehicleOps, gymOps, clinicOps, salonOps }) {
     const { t } = useT();
     const { tenant, auth } = usePage().props;
     const isPharmacy = tenant?.features?.includes('pharmacy');
@@ -219,6 +219,136 @@ export default function Dashboard({ productCount = 1, stats, last7, topProducts,
                 </section>
             )}
 
+            {clinicOps && (
+                <section className="fade-up mt-4 rounded-3xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/35 to-indigo-50/40 p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
+                            <span className="pulse-dot size-2 rounded-full bg-teal-500" /> {t('Clinical & Doctor Channeling Overview')}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Link href="/clinic/channeling" className="rounded-full bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-700">
+                                🩺 {t('Channeling Queue')} →
+                            </Link>
+                            <Link href="/clinic/consultations" className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                                📋 {t('Consultations')}
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t('Total Patients'), value: clinicOps.total_patients, accent: 'bg-indigo-50 text-indigo-700 ring-indigo-500/20' },
+                            { label: t("Today's Channeling"), value: clinicOps.today_bookings, accent: 'bg-sky-50 text-sky-700 ring-sky-500/20' },
+                            { label: t('Waiting in Queue'), value: clinicOps.waiting_queue, accent: 'bg-amber-50 text-amber-700 ring-amber-500/20' },
+                            { label: t('Total Consultations'), value: clinicOps.consultations_total, accent: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-line bg-white px-4 py-3 shadow-2xs">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">{s.label}</div>
+                                <div className={`tabular mt-1 inline-block rounded-lg px-2 py-0.5 text-2xl font-black ring-1 ${s.accent}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                        <div className="rounded-2xl border border-line bg-white p-3.5">
+                            <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
+                                <span>{t("Today's Channeling Queue")}</span>
+                                <Link href="/clinic/channeling" className="text-teal-700 hover:underline">{t('View All')} →</Link>
+                            </div>
+                            {clinicOps.today_queue?.length === 0 ? (
+                                <p className="py-3 text-xs text-ink-soft">{t('No channeling tokens booked for today yet.')}</p>
+                            ) : (
+                                <div className="divide-y divide-line">
+                                    {clinicOps.today_queue.map((a) => (
+                                        <div key={a.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                                            <span className="truncate">
+                                                <b className="font-mono text-teal-700">#{a.token_no}</b> · <span className="font-semibold text-ink">{a.patient_name}</span>{' '}
+                                                <span className="text-ink-soft">({a.doctor_name})</span>
+                                            </span>
+                                            <div className="flex shrink-0 items-center gap-1.5">
+                                                <Badge tone={a.status === 'completed' ? 'brand' : a.status === 'checked_in' ? 'warn' : 'neutral'}>{a.status}</Badge>
+                                                {a.payment_status !== 'paid' && (
+                                                    <Link href={`/pos?clinic_appointment=${a.id}`} className="rounded bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                        {t('Bill')}
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="rounded-2xl border border-line bg-white p-3.5">
+                            <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
+                                <span>{t('Recent Consultations')}</span>
+                                <Link href="/clinic/consultations" className="text-teal-700 hover:underline">{t('View All')} →</Link>
+                            </div>
+                            {clinicOps.recent_consultations?.length === 0 ? (
+                                <p className="py-3 text-xs text-ink-soft">{t('No consultations recorded yet.')}</p>
+                            ) : (
+                                <div className="divide-y divide-line">
+                                    {clinicOps.recent_consultations.map((c) => (
+                                        <div key={c.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                                            <div className="min-w-0">
+                                                <span className="font-mono font-bold text-indigo-700">{c.consultation_no}</span> · <b>{c.patient_name}</b>
+                                                <div className="truncate text-[11px] text-ink-soft">{c.diagnosis}</div>
+                                            </div>
+                                            <span className="shrink-0 text-[11px] text-ink-soft">{c.doctor_name}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {salonOps && (
+                <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
+                    <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+                    <div className="pointer-events-none absolute -top-20 -right-10 size-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
+                    <div className="relative flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-fuchsia-300">
+                            <span className="pulse-dot size-1.5 rounded-full bg-fuchsia-400" /> {t('Salon, Barber & Spa Operations')}
+                        </div>
+                        <Link href="/salon/appointments" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                            💇 {t('Appointments & Stylists')} →
+                        </Link>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t("Today's Bookings"), value: salonOps.today_bookings, tone: 'text-fuchsia-300' },
+                            { label: t('In Chair Now'), value: salonOps.in_chair, tone: 'text-amber-300' },
+                            { label: t('Completed Today'), value: salonOps.completed_today, tone: 'text-emerald-300' },
+                            { label: t('Active Stylists'), value: salonOps.active_stylists, tone: 'text-sky-300' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</div>
+                                <div className={`tabular mt-1 text-3xl font-black ${s.tone}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+                    {salonOps.upcoming?.length > 0 && (
+                        <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Upcoming Salon Schedule')}</div>
+                            <div className="grid gap-1 sm:grid-cols-2">
+                                {salonOps.upcoming.map((a) => (
+                                    <Link key={a.id} href={`/pos?salon_appointment=${a.id}`} className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/5">
+                                        <span className="truncate">
+                                            <span className="font-mono text-fuchsia-300">{a.start_time}</span> · <b>{a.client_name}</b> · {a.service_name}
+                                        </span>
+                                        <span className="ml-2 shrink-0 rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">
+                                            {a.stylist_name || 'Walk-in'} · {money(a.price, currency)}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
+
             {gymOps && (
                 <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
                     <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
@@ -263,6 +393,136 @@ export default function Dashboard({ productCount = 1, stats, last7, topProducts,
                                         </span>
                                         <span className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${m.days_until_expiry < 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}`}>
                                             {m.days_until_expiry < 0 ? `Overdue ${Math.abs(m.days_until_expiry)}d` : m.days_until_expiry === 0 ? 'Due Today' : `Due in ${m.days_until_expiry}d`}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {clinicOps && (
+                <section className="fade-up mt-4 rounded-3xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/35 to-indigo-50/40 p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
+                            <span className="pulse-dot size-2 rounded-full bg-teal-500" /> {t('Clinical & Doctor Channeling Overview')}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Link href="/clinic/channeling" className="rounded-full bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-700">
+                                🩺 {t('Channeling Queue')} →
+                            </Link>
+                            <Link href="/clinic/consultations" className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-paper">
+                                📋 {t('Consultations')}
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t('Total Patients'), value: clinicOps.total_patients, accent: 'bg-indigo-50 text-indigo-700 ring-indigo-500/20' },
+                            { label: t("Today's Channeling"), value: clinicOps.today_bookings, accent: 'bg-sky-50 text-sky-700 ring-sky-500/20' },
+                            { label: t('Waiting in Queue'), value: clinicOps.waiting_queue, accent: 'bg-amber-50 text-amber-700 ring-amber-500/20' },
+                            { label: t('Total Consultations'), value: clinicOps.consultations_total, accent: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-line bg-white px-4 py-3 shadow-2xs">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-soft">{s.label}</div>
+                                <div className={`tabular mt-1 inline-block rounded-lg px-2 py-0.5 text-2xl font-black ring-1 ${s.accent}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                        <div className="rounded-2xl border border-line bg-white p-3.5">
+                            <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
+                                <span>{t("Today's Channeling Queue")}</span>
+                                <Link href="/clinic/channeling" className="text-teal-700 hover:underline">{t('View All')} →</Link>
+                            </div>
+                            {clinicOps.today_queue?.length === 0 ? (
+                                <p className="py-3 text-xs text-ink-soft">{t('No channeling tokens booked for today yet.')}</p>
+                            ) : (
+                                <div className="divide-y divide-line">
+                                    {clinicOps.today_queue.map((a) => (
+                                        <div key={a.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                                            <span className="truncate">
+                                                <b className="font-mono text-teal-700">#{a.token_no}</b> · <span className="font-semibold text-ink">{a.patient_name}</span>{' '}
+                                                <span className="text-ink-soft">({a.doctor_name})</span>
+                                            </span>
+                                            <div className="flex shrink-0 items-center gap-1.5">
+                                                <Badge tone={a.status === 'completed' ? 'brand' : a.status === 'checked_in' ? 'warn' : 'neutral'}>{a.status}</Badge>
+                                                {a.payment_status !== 'paid' && (
+                                                    <Link href={`/pos?clinic_appointment=${a.id}`} className="rounded bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                                        {t('Bill')}
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="rounded-2xl border border-line bg-white p-3.5">
+                            <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
+                                <span>{t('Recent Consultations')}</span>
+                                <Link href="/clinic/consultations" className="text-teal-700 hover:underline">{t('View All')} →</Link>
+                            </div>
+                            {clinicOps.recent_consultations?.length === 0 ? (
+                                <p className="py-3 text-xs text-ink-soft">{t('No consultations recorded yet.')}</p>
+                            ) : (
+                                <div className="divide-y divide-line">
+                                    {clinicOps.recent_consultations.map((c) => (
+                                        <div key={c.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                                            <div className="min-w-0">
+                                                <span className="font-mono font-bold text-indigo-700">{c.consultation_no}</span> · <b>{c.patient_name}</b>
+                                                <div className="truncate text-[11px] text-ink-soft">{c.diagnosis}</div>
+                                            </div>
+                                            <span className="shrink-0 text-[11px] text-ink-soft">{c.doctor_name}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {salonOps && (
+                <section className="fade-up relative mt-4 overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-[0_24px_60px_-28px_rgba(2,6,23,0.8)]">
+                    <div className="tech-grid pointer-events-none absolute inset-0 opacity-40" />
+                    <div className="pointer-events-none absolute -top-20 -right-10 size-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
+                    <div className="relative flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-fuchsia-300">
+                            <span className="pulse-dot size-1.5 rounded-full bg-fuchsia-400" /> {t('Salon, Barber & Spa Operations')}
+                        </div>
+                        <Link href="/salon/appointments" className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+                            💇 {t('Appointments & Stylists')} →
+                        </Link>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {[
+                            { label: t("Today's Bookings"), value: salonOps.today_bookings, tone: 'text-fuchsia-300' },
+                            { label: t('In Chair Now'), value: salonOps.in_chair, tone: 'text-amber-300' },
+                            { label: t('Completed Today'), value: salonOps.completed_today, tone: 'text-emerald-300' },
+                            { label: t('Active Stylists'), value: salonOps.active_stylists, tone: 'text-sky-300' },
+                        ].map((s) => (
+                            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</div>
+                                <div className={`tabular mt-1 text-3xl font-black ${s.tone}`}>{s.value}</div>
+                            </div>
+                        ))}
+                    </div>
+                    {salonOps.upcoming?.length > 0 && (
+                        <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Upcoming Salon Schedule')}</div>
+                            <div className="grid gap-1 sm:grid-cols-2">
+                                {salonOps.upcoming.map((a) => (
+                                    <Link key={a.id} href={`/pos?salon_appointment=${a.id}`} className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/5">
+                                        <span className="truncate">
+                                            <span className="font-mono text-fuchsia-300">{a.start_time}</span> · <b>{a.client_name}</b> · {a.service_name}
+                                        </span>
+                                        <span className="ml-2 shrink-0 rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">
+                                            {a.stylist_name || 'Walk-in'} · {money(a.price, currency)}
                                         </span>
                                     </Link>
                                 ))}
