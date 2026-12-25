@@ -9,10 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'tenant_id', 'branch_id', 'user_id', 'cash_shift_id', 'customer_id', 'prescription_id', 'restaurant_table_id',
+    'tenant_id', 'branch_id', 'user_id', 'sales_rep_id', 'cash_shift_id', 'customer_id', 'prescription_id', 'restaurant_table_id',
     'idempotency_key', 'invoice_no', 'offline_ref', 'status', 'order_type', 'subtotal', 'discount',
     'service_charge', 'vat', 'sscl', 'total', 'paid', 'change', 'locale', 'notes',
-    'voided_by', 'void_reason', 'voided_at',
+    'meter_reading', 'next_meter_reading', 'voided_by', 'void_reason', 'voided_at',
 ])]
 class Sale extends Model
 {
@@ -74,6 +74,14 @@ class Sale extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function salesRep(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sales_rep_id');
     }
 
     /**

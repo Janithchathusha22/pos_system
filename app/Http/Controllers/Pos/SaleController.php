@@ -119,6 +119,7 @@ class SaleController extends Controller
             'customer:id,name,phone,age,gender,allergies,balance,loyalty_points',
             'prescription.doctor:id,name,slmc_reg_no',
             'user:id,name',
+            'salesRep:id,name',
             'branch:id,name,address'
         );
 
@@ -136,7 +137,7 @@ class SaleController extends Controller
         return [
             ...$sale->only([
                 'id', 'invoice_no', 'offline_ref', 'status', 'order_type', 'subtotal', 'discount', 'service_charge',
-                'vat', 'sscl', 'total', 'paid', 'change', 'locale', 'notes', 'void_reason', 'created_at', 'prescription_id',
+                'vat', 'sscl', 'total', 'paid', 'change', 'locale', 'notes', 'meter_reading', 'next_meter_reading', 'void_reason', 'created_at', 'prescription_id',
             ]),
             'items' => $sale->items->map(function ($item) use ($returnedByItem) {
                 $retRows = $returnedByItem->get($item->id) ?? collect();
@@ -192,6 +193,7 @@ class SaleController extends Controller
                 'image_path' => $sale->prescription->image_path,
             ] : null,
             'cashier' => $sale->user?->name,
+            'sales_rep' => $sale->salesRep?->name,
             'branch' => $sale->branch,
         ];
     }

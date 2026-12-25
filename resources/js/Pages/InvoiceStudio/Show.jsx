@@ -1,15 +1,32 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import InvoiceCanvas from '../../Components/InvoiceCanvas';
 import PrintPortal from '../../Components/PrintPortal';
 import { Badge, Button, Card, Field, Input, Modal } from '../../Components/ui';
 import InvoiceStudioLayout from '../../Layouts/InvoiceStudioLayout';
+import { downloadElementAsPdf, downloadElementAsPng } from '../../lib/downloadInvoice';
 import { money, num } from '../../lib/util';
 
 export default function Show({ invoice, branding, quota, publicUrl }) {
     const [copied, setCopied] = useState(false);
     const [paymentModal, setPaymentModal] = useState(false);
+    const [downloading, setDownloading] = useState(null);
+    const invoiceRef = useRef(null);
     const payForm = useForm({ advance_paid: invoice.advance_paid });
+
+    const handleDownload = async (type) => {
+        if (!invoiceRef.current || downloading) return;
+        setDownloading(type);
+        try {
+            if (type === 'pdf') {
+                await downloadElementAsPdf(invoiceRef.current, invoice.invoice_no, 'a4');
+            } else {
+                await downloadElementAsPng(invoiceRef.current, invoice.invoice_no);
+            }
+        } finally {
+            setDownloading(null);
+        }
+    };
 
     const isDraft = invoice.status === 'draft';
     const mappedInvoice = {
@@ -104,6 +121,12 @@ export default function Show({ invoice, branding, quota, publicUrl }) {
                             >
                                 💬 WhatsApp
                             </a>
+                            <Button variant="secondary" disabled={Boolean(downloading)} onClick={() => handleDownload('png')}>
+                                {downloading === 'png' ? 'Preparing…' : '🖼 Download PNG'}
+                            </Button>
+                            <Button variant="accent" disabled={Boolean(downloading)} onClick={() => handleDownload('pdf')}>
+                                {downloading === 'pdf' ? 'Preparing…' : '⬇ Download PDF'}
+                            </Button>
                             <Button variant="primary" onClick={() => window.print()}>
                                 🖨 Print / PDF
                             </Button>
@@ -119,13 +142,15 @@ export default function Show({ invoice, branding, quota, publicUrl }) {
             )}
 
             <div className="mx-auto max-w-[820px] overflow-hidden rounded-2xl border border-line bg-white shadow-md">
-                <InvoiceCanvas
-                    forPrint
-                    invoice={mappedInvoice}
-                    branding={mergedBranding}
-                    locale={invoice.locale || 'en'}
-                    watermarkText={isDraft ? 'DRAFT' : invoice.status === 'cancelled' ? 'CANCELLED' : null}
-                />
+                <div ref={invoiceRef} className="bg-white">
+                    <InvoiceCanvas
+                        forPrint
+                        invoice={mappedInvoice}
+                        branding={mergedBranding}
+                        locale={invoice.locale || 'en'}
+                        watermarkText={isDraft ? 'DRAFT' : invoice.status === 'cancelled' ? 'CANCELLED' : null}
+                    />
+                </div>
             </div>
 
             {!isDraft && (

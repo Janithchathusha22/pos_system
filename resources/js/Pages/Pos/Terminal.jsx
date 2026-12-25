@@ -13,7 +13,7 @@ import { getPosShortcuts } from '../../lib/posShortcuts';
 import { api, firstError, money, num, parseWeighedBarcode, round2, uuid } from '../../lib/util';
 import { buildSaleWhatsAppUrl } from '../../lib/whatsapp';
 
-const PAYMENT_METHODS = ['cash', 'card', 'qr', 'bank', 'credit'];
+const PAYMENT_METHODS = ['cash', 'card', 'qr', 'bank', 'cheque', 'credit'];
 
 const DOSAGE_PRESETS = [
     { label: '1-1-1 After Meal · 5d', morning: 1, noon: 1, night: 1, meal_timing: 'after_meal', duration_days: 5 },
@@ -145,7 +145,8 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
     const catalogKey = `${tenant?.id ?? 0}:${branch?.id ?? 0}`;
     const heldCartsKey = `held-carts:${catalogKey}`;
 
-    const [catalog, setCatalog] = useState({ products: [], categories: [], customers: [], doctors: [] });
+    const [catalog, setCatalog] = useState({ products: [], categories: [], customers: [], doctors: [], sales_reps: [] });
+    const [salesRepId, setSalesRepId] = useState(() => auth?.user?.id ?? '');
     const [catalogState, setCatalogState] = useState('loading');
     const [viewMode, setViewMode] = useState(() => storage('pos-view-mode', 'grid'));
     const [priceTier, setPriceTier] = useState('retail'); // 'retail' | 'wholesale'
@@ -999,6 +1000,7 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
             discount: Number(cartDiscount || 0),
             discount_pin: discountPin || null,
             customer_id: customerId || null,
+            sales_rep_id: salesRepId ? Number(salesRepId) : null,
             prescription: hasRxPayload ? rxData : null,
             order_type: orderType,
             restaurant_table_id: table?.id ?? null,
@@ -1623,6 +1625,11 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                                             product.track_stock && (
                                                 <div className={`tabular text-[11px] ${outOfStock ? 'font-semibold text-danger-600' : 'text-ink-soft'}`}>
                                                     {t('Stock')}: {num(product.stock, 2)}
+                                                    {product.other_branches_stock?.length > 0 && (
+                                                        <span className="ml-1.5 rounded bg-brand-50 px-1 py-0.5 text-[9.5px] font-bold text-brand-700" title={t('Stock at connected branches')}>
+                                                            🏢 {product.other_branches_stock.map((b) => `${b.code || b.branch}:${b.qty}`).join(' ')}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             )
                                         )}
@@ -1789,6 +1796,16 @@ export default function Terminal({ shift, table, quote = null, repair = null, re
                             <kbd className="rounded bg-white px-1 py-0.5 font-mono text-[9px] text-ink-soft ring-1 ring-line">F3</kbd>
                         </button>
                     </div>
+                    {(catalog.sales_reps ?? []).length > 1 && (
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                            <span className="text-[10.5px] font-bold text-ink-soft">{t('Sales Rep')}:</span>
+                            <Select value={salesRepId} onChange={(e) => setSalesRepId(e.target.value)} className="h-7 min-w-0 flex-1 text-xs">
+                                {(catalog.sales_reps ?? []).map((rep) => (
+                                    <option key={rep.id} value={rep.id}>{rep.name}</option>
+                                ))}
+                            </Select>
+                        </div>
+                    )}
                 </div>
 
                 {/* Direct Keyboard Invoice Entry (Catalog Autocomplete + Custom Line Item) */}
@@ -3196,6 +3213,7 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
         card: { label: t('Card'), icon: '💳' },
         qr: { label: t('QR'), icon: '📱' },
         bank: { label: t('Bank'), icon: '🏦' },
+        cheque: { label: t('Cheque'), icon: '🧾' },
         credit: { label: t('Credit'), icon: '📒' },
     };
     const quickCash = [
@@ -3235,7 +3253,7 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
 
                 {/* 1-Tap Tactile Payment Method Selector */}
                 {tenders.length === 1 && (
-                    <div className="mb-3 grid grid-cols-5 gap-1.5">
+                    <div className="mb-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                         {methods.map((m) => {
                             const active = tenders[0]?.method === m;
                             return (
@@ -3258,27 +3276,54 @@ function PaymentModal({ total, customer, currency, t, creditEnabled, onPay, onCl
                 )}
 
                 {tenders.map((tender, index) => (
-                    <div key={index} className="mb-2 flex gap-2">
-                        <Select value={tender.method} onChange={(e) => setTender(index, { method: e.target.value })} className="w-28">
-                            {methods.map((method) => (
-                                <option key={method} value={method}>
-                                    {methodMeta[method].label}
-                                </option>
-                            ))}
-                        </Select>
-                        <Input
-                            type="number"
-                            min="0"
-                            step="any"
-                            className="tabular flex-1 text-right text-base font-bold"
-                            value={tender.amount}
-                            onChange={(e) => setTender(index, { amount: e.target.value })}
-                            autoFocus={index === 0}
-                        />
-                        {tenders.length > 1 && (
-                            <Button variant="ghost" onClick={() => setTenders((current) => current.filter((_, i) => i !== index))} aria-label={t('Remove')}>
-                                ✕
-                            </Button>
+                    <div key={index} className="mb-2 space-y-1.5">
+                        <div className="flex gap-2">
+                            <Select value={tender.method} onChange={(e) => setTender(index, { method: e.target.value })} className="w-28">
+                                {methods.map((method) => (
+                                    <option key={method} value={method}>
+                                        {methodMeta[method].label}
+                                    </option>
+                                ))}
+                            </Select>
+                            <Input
+                                type="number"
+                                min="0"
+                                step="any"
+                                className="tabular flex-1 text-right text-base font-bold"
+                                value={tender.amount}
+                                onChange={(e) => setTender(index, { amount: e.target.value })}
+                                autoFocus={index === 0}
+                            />
+                            {tenders.length > 1 && (
+                                <Button variant="ghost" onClick={() => setTenders((current) => current.filter((_, i) => i !== index))} aria-label={t('Remove')}>
+                                    ✕
+                                </Button>
+                            )}
+                        </div>
+                        {tender.method === 'cheque' && (
+                            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-2">
+                                <Input
+                                    placeholder={t('Cheque #')}
+                                    value={tender.cheque_no || ''}
+                                    onChange={(e) => setTender(index, { cheque_no: e.target.value, reference: e.target.value })}
+                                    className="h-8 text-xs"
+                                    required
+                                />
+                                <Input
+                                    placeholder={t('Bank Name')}
+                                    value={tender.bank_name || ''}
+                                    onChange={(e) => setTender(index, { bank_name: e.target.value })}
+                                    className="h-8 text-xs"
+                                    required
+                                />
+                                <Input
+                                    type="date"
+                                    value={tender.cheque_date || new Date().toISOString().slice(0, 10)}
+                                    onChange={(e) => setTender(index, { cheque_date: e.target.value })}
+                                    className="h-8 text-xs"
+                                    required
+                                />
+                            </div>
                         )}
                     </div>
                 ))}

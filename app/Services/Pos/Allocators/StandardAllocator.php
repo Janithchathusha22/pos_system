@@ -4,10 +4,12 @@ namespace App\Services\Pos\Allocators;
 
 use App\Models\Product;
 use App\Models\StockLevel;
+use App\Services\Manufacturing\ManufacturingService;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Plain SKU, weighed item or variant: deducts from the branch stock level.
+ * Supports PosAcc-style Auto-Build when an assembly product has `auto_build = true`.
  */
 class StandardAllocator implements StockAllocator
 {
@@ -25,6 +27,25 @@ class StandardAllocator implements StockAllocator
                 ->where('product_id', $product->id)
                 ->where('product_variant_id', $variantId)
                 ->value('quantity');
+
+            if ($available + 0.0001 < $baseQuantity && $variantId === null && $product->auto_build && $product->recipeItems()->exists()) {
+                $shortfall = ceil(($baseQuantity - max(0, $available)) * 1000) / 1000;
+                app(ManufacturingService::class)->build(
+                    $product,
+                    $shortfall,
+                    $branchId,
+                    auth()->user(),
+                    null,
+                    true,
+                    'Auto-built during POS checkout',
+                );
+
+                $available = (float) StockLevel::query()
+                    ->where('branch_id', $branchId)
+                    ->where('product_id', $product->id)
+                    ->whereNull('product_variant_id')
+                    ->value('quantity');
+            }
 
             if ($available + 0.0001 < $baseQuantity) {
                 throw ValidationException::withMessages([

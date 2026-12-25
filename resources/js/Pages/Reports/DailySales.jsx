@@ -1,18 +1,20 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { Badge, Button, Card, Empty, Field, Input, PageHeader, Table } from '../../Components/ui';
+import { Badge, Button, Card, Empty, Field, Input, PageHeader, Select, Table } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 import { money, num } from '../../lib/util';
 
-export default function DailySales({ filters, summary, byPayment, daily }) {
+export default function DailySales({ filters, branches = [], summary, byPayment, byRep = [], daily }) {
     const { t } = useT();
-    const { tenant } = usePage().props;
+    const { tenant, auth } = usePage().props;
+    const isManager = Boolean(auth?.user?.is_manager);
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
+    const [branch, setBranch] = useState(filters.branch || '');
 
     const apply = (e) => {
         e.preventDefault();
-        router.get('/reports/daily-sales', { from, to }, { preserveState: true, replace: true });
+        router.get('/reports/daily-sales', { from, to, branch }, { preserveState: true, replace: true });
     };
 
     return (
@@ -24,7 +26,7 @@ export default function DailySales({ filters, summary, byPayment, daily }) {
                 actions={
                     <>
                         <a
-                            href={`/reports/daily-sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&export=csv`}
+                            href={`/reports/daily-sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&branch=${encodeURIComponent(branch)}&export=csv`}
                             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-xs transition hover:border-brand-500/40 hover:bg-brand-50/40"
                         >
                             ⬇ {t('Export Excel (CSV)')}
@@ -41,6 +43,16 @@ export default function DailySales({ filters, summary, byPayment, daily }) {
                 <Field label={t('To')}>
                     <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
                 </Field>
+                {isManager && branches.length > 1 && (
+                    <Field label={t('Connected Branch')}>
+                        <Select value={branch} onChange={(e) => setBranch(e.target.value)}>
+                            <option value="all">🏢 {t('All Connected Branches')}</option>
+                            {branches.map((b) => (
+                                <option key={b.id} value={b.id}>{b.code} · {b.name}</option>
+                            ))}
+                        </Select>
+                    </Field>
+                )}
                 <Button type="submit">{t('Apply')}</Button>
             </form>
 
@@ -97,6 +109,20 @@ export default function DailySales({ filters, summary, byPayment, daily }) {
                     </Table>
                 </Card>
             </div>
+
+            {byRep.length > 0 && (
+                <Card title={t('Sales by Representative / Cashier')} padded={false} className="mt-4">
+                    <Table head={[t('Sales Rep / Staff'), { label: t('Bills'), right: true }, { label: t('Total Revenue'), right: true }]}>
+                        {byRep.map((rep) => (
+                            <tr key={rep.rep_id || rep.name}>
+                                <td className="px-4 py-2.5 font-semibold">{rep.name}</td>
+                                <td className="tabular px-4 py-2.5 text-right">{rep.sales_count}</td>
+                                <td className="tabular px-4 py-2.5 text-right font-bold text-brand-700">{money(rep.revenue, tenant?.currency)}</td>
+                            </tr>
+                        ))}
+                    </Table>
+                </Card>
+            )}
         </>
     );
 }

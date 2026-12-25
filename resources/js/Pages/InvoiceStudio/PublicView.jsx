@@ -1,8 +1,27 @@
 import { Head } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import InvoiceCanvas from '../../Components/InvoiceCanvas';
 import PrintPortal from '../../Components/PrintPortal';
+import { downloadElementAsPdf, downloadElementAsPng } from '../../lib/downloadInvoice';
 
 export default function PublicView({ invoice, branding }) {
+    const invoiceRef = useRef(null);
+    const [downloading, setDownloading] = useState(null);
+
+    const handleDownload = async (type) => {
+        if (!invoiceRef.current || downloading) return;
+        setDownloading(type);
+        try {
+            if (type === 'pdf') {
+                await downloadElementAsPdf(invoiceRef.current, invoice.invoice_no, 'a4');
+            } else {
+                await downloadElementAsPng(invoiceRef.current, invoice.invoice_no);
+            }
+        } finally {
+            setDownloading(null);
+        }
+    };
+
     const mappedInvoice = {
         ...invoice,
         items: (invoice.items ?? []).map((item) => ({
@@ -33,23 +52,43 @@ export default function PublicView({ invoice, branding }) {
                     <div className="text-sm font-black text-slate-900">{mergedBranding.business_name}</div>
                     <div className="text-xs text-slate-500">Invoice {invoice.invoice_no}</div>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-slate-900 px-5 text-xs font-bold text-white shadow-md hover:bg-slate-800"
-                >
-                    🖨 Print / Save as PDF
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        disabled={Boolean(downloading)}
+                        onClick={() => handleDownload('png')}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 text-xs font-bold text-slate-900 shadow-xs hover:bg-slate-50 disabled:opacity-50"
+                    >
+                        {downloading === 'png' ? 'Preparing…' : '🖼 Download PNG'}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={Boolean(downloading)}
+                        onClick={() => handleDownload('pdf')}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white shadow-md hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                        {downloading === 'pdf' ? 'Preparing…' : '⬇ Download PDF'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex h-10 items-center gap-2 rounded-full bg-slate-900 px-5 text-xs font-bold text-white shadow-md hover:bg-slate-800"
+                    >
+                        🖨 Print / Save as PDF
+                    </button>
+                </div>
             </div>
 
             <div className="mx-auto max-w-[794px] overflow-hidden rounded-2xl shadow-lg">
-                <InvoiceCanvas
-                    forPrint
-                    invoice={mappedInvoice}
-                    branding={mergedBranding}
-                    locale={invoice.locale || 'en'}
-                    watermarkText={invoice.status === 'cancelled' ? 'CANCELLED' : null}
-                />
+                <div ref={invoiceRef} className="bg-white">
+                    <InvoiceCanvas
+                        forPrint
+                        invoice={mappedInvoice}
+                        branding={mergedBranding}
+                        locale={invoice.locale || 'en'}
+                        watermarkText={invoice.status === 'cancelled' ? 'CANCELLED' : null}
+                    />
+                </div>
             </div>
 
             <PrintPortal>

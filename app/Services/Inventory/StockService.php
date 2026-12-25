@@ -136,22 +136,34 @@ class StockService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $total = 0;
+            $subtotal = 0.0;
 
             foreach ($data['items'] as $line) {
                 $product = Product::findOrFail($line['product_id']);
                 $serials = array_values(array_filter(array_map('trim', $line['serials'] ?? [])));
-                $quantity = $product->type === 'serial' ? count($serials) : (float) $line['quantity'];
+                $paidQty = $product->type === 'serial' ? (float) count($serials) : (float) ($line['quantity'] ?? 0);
+                $freeQty = $product->type === 'serial' ? 0.0 : max(0.0, (float) ($line['free_bonus_qty'] ?? 0));
+                $totalIncomingQty = round($paidQty + $freeQty, 3);
 
-                if ($product->type === 'serial' && $quantity === 0) {
+                if ($product->type === 'serial' && $paidQty == 0.0) {
                     throw ValidationException::withMessages(['items' => __('Scan at least one IMEI / serial for :product.', ['product' => $product->translated('name')])]);
                 }
+                if ($totalIncomingQty <= 0) {
+                    throw ValidationException::withMessages(['items' => __('Enter a quantity greater than zero for :product.', ['product' => $product->translated('name')])]);
+                }
+
+                $newSellPrice = isset($line['new_sell_price']) && $line['new_sell_price'] !== '' && (float) $line['new_sell_price'] > 0
+                    ? round((float) $line['new_sell_price'], 2)
+                    : null;
 
                 $grn->items()->create([
                     'product_id' => $product->id,
                     'product_variant_id' => $line['variant_id'] ?? null,
-                    'quantity' => $quantity,
+                    'quantity' => $totalIncomingQty,
+                    'paid_qty' => $paidQty,
+                    'free_bonus_qty' => $freeQty,
                     'cost_price' => $line['cost_price'],
+                    'new_sell_price' => $newSellPrice,
                     'batch_no' => $line['batch_no'] ?? null,
                     'expiry_date' => $line['expiry_date'] ?? null,
                     'serials' => $serials ?: null,
@@ -183,23 +195,38 @@ class StockService
                     ]);
                 }
 
-                $this->updateWeightedAverageCost($product, $quantity, (float) $line['cost_price']);
+                // Effective cost accounts for free bonus units!
+                $effectiveUnitCost = $totalIncomingQty > 0
+                    ? round(($paidQty * (float) $line['cost_price']) / $totalIncomingQty, 2)
+                    : (float) $line['cost_price'];
 
-                $this->adjust($grn->branch_id, $product, $line['variant_id'] ?? null, $quantity, 'IN', [
+                $this->updateWeightedAverageCost($product, $totalIncomingQty, $effectiveUnitCost);
+
+                if ($newSellPrice !== null) {
+                    $product->sell_price = $newSellPrice;
+                    $product->save();
+                }
+
+                $this->adjust($grn->branch_id, $product, $line['variant_id'] ?? null, $totalIncomingQty, 'IN', [
                     'batch_id' => $batchId,
                     'reference_type' => 'grn',
                     'reference_id' => $grn->id,
                     'user_id' => $user->id,
+                    'note' => $freeQty > 0 ? "GRN {$grn->grn_no} (Paid {$paidQty} + Free {$freeQty})" : null,
                 ]);
 
-                $total += $quantity * (float) $line['cost_price'];
+                $subtotal += $paidQty * (float) $line['cost_price'];
             }
 
-            $total = round($total, 2);
+            $subtotal = round($subtotal, 2);
+            $discount = min($subtotal, max(0.0, round((float) ($data['discount'] ?? 0), 2)));
+            $total = round(max(0.0, $subtotal - $discount), 2);
             $paidAmount = min($total, max(0, (float) ($data['paid_amount'] ?? 0)));
-            $status = $paidAmount >= $total && $total > 0 ? 'paid' : ($paidAmount > 0 ? 'partial' : 'unpaid');
+            $status = $paidAmount >= $total && $total > 0 ? 'paid' : ($paidAmount > 0 ? 'partial' : ($total == 0.0 ? 'paid' : 'unpaid'));
 
             $grn->update([
+                'subtotal' => $subtotal,
+                'discount' => $discount,
                 'total' => $total,
                 'paid_amount' => round($paidAmount, 2),
                 'payment_status' => $status,

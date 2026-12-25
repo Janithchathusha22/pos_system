@@ -4,6 +4,7 @@ namespace App\Services\Pos;
 
 use App\Events\SaleCompleted;
 use App\Models\CashShift;
+use App\Models\Cheque;
 use App\Models\ClinicAppointment;
 use App\Models\Customer;
 use App\Models\Doctor;
@@ -114,10 +115,15 @@ class CheckoutService
 
             $createdAt = $offline && ! empty($payload['created_at']) ? Carbon::parse($payload['created_at']) : now();
 
+            $salesRepId = ! empty($payload['sales_rep_id'])
+                ? User::where('tenant_id', $user->tenant_id)->whereKey((int) $payload['sales_rep_id'])->value('id')
+                : $user->id;
+
             $sale = Sale::create([
                 'tenant_id' => $user->tenant_id,
                 'branch_id' => $branchId,
                 'user_id' => $user->id,
+                'sales_rep_id' => $salesRepId,
                 'cash_shift_id' => CashShift::where('user_id', $user->id)->where('branch_id', $branchId)->whereNull('closed_at')->value('id'),
                 'customer_id' => $customer?->id,
                 'prescription_id' => $prescription?->id,
@@ -128,6 +134,8 @@ class CheckoutService
                 'order_type' => $payload['order_type'] ?? 'retail',
                 'locale' => $payload['locale'] ?? $user->locale,
                 'notes' => $payload['notes'] ?? null,
+                'meter_reading' => $payload['meter_reading'] ?? null,
+                'next_meter_reading' => $payload['next_meter_reading'] ?? null,
                 'paid' => $tendered,
                 'change' => $change,
                 ...$totals,
@@ -141,6 +149,27 @@ class CheckoutService
             }
 
             $sale->payments()->createMany($payments);
+
+            if (Schema::hasTable('cheques')) {
+                foreach ($payload['payments'] as $rawPayment) {
+                    if (($rawPayment['method'] ?? '') === 'cheque' && (float) ($rawPayment['amount'] ?? 0) > 0) {
+                        Cheque::create([
+                            'tenant_id' => $user->tenant_id,
+                            'branch_id' => $branchId,
+                            'direction' => 'received',
+                            'cheque_no' => trim((string) ($rawPayment['cheque_no'] ?? $rawPayment['reference'] ?? 'CHQ-'.$sale->id)),
+                            'bank_name' => trim((string) ($rawPayment['bank_name'] ?? 'Bank')),
+                            'cheque_date' => ! empty($rawPayment['cheque_date']) ? $rawPayment['cheque_date'] : today()->toDateString(),
+                            'amount' => round((float) $rawPayment['amount'], 2),
+                            'status' => 'pending',
+                            'customer_id' => $customer?->id,
+                            'sale_id' => $sale->id,
+                            'user_id' => $user->id,
+                            'notes' => "POS Invoice {$sale->invoice_no}",
+                        ]);
+                    }
+                }
+            }
 
             if ($sale->restaurant_table_id) {
                 RestaurantTable::whereKey($sale->restaurant_table_id)->update(['status' => 'available', 'open_order' => null]);

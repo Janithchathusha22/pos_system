@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['sale_id', 'method', 'amount', 'reference'])]
 class Payment extends Model
 {
-    public const METHODS = ['cash', 'card', 'qr', 'bank', 'credit'];
+    public const METHODS = ['cash', 'card', 'qr', 'bank', 'cheque', 'credit'];
 
     /**
      * @return array<string, string>

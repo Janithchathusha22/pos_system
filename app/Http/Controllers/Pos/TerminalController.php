@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Category;
 use App\Models\ClinicAppointment;
 use App\Models\Customer;
 use App\Models\Doctor;
 use App\Models\GymMember;
 use App\Models\PcBuildQuote;
-use App\Models\Prescription;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\RepairJob;
@@ -100,6 +100,14 @@ class TerminalController extends Controller
             ->groupBy(fn ($level) => $level->product_id.':'.($level->product_variant_id ?? 0))
             ->map(fn ($group) => (float) $group->sum('quantity'));
 
+        $otherBranches = Branch::where('id', '!=', $branchId)->get(['id', 'name', 'code'])->keyBy('id');
+        $otherLevels = $otherBranches->isNotEmpty()
+            ? StockLevel::whereIn('branch_id', $otherBranches->keys())
+                ->where('quantity', '>', 0)
+                ->get(['branch_id', 'product_id', 'quantity'])
+                ->groupBy('product_id')
+            : collect();
+
         $serials = SerialNumber::where('branch_id', $branchId)->where('status', 'in_stock')
             ->get(['product_id', 'serial'])
             ->groupBy('product_id')
@@ -123,7 +131,7 @@ class TerminalController extends Controller
             ->where('is_active', true)
             ->orderBy('id')
             ->get()
-            ->map(function (Product $product) use ($levels, $serials, $nextBatch, $pharmacyBatches, $isPharmacy, $unitConverter) {
+            ->map(function (Product $product) use ($levels, $otherLevels, $otherBranches, $serials, $nextBatch, $pharmacyBatches, $isPharmacy, $unitConverter) {
                 $batches = ($pharmacyBatches->get($product->id) ?? collect())->map(fn (ProductBatch $b) => [
                     'id' => $b->id,
                     'batch_no' => $b->batch_no,
@@ -170,6 +178,15 @@ class TerminalController extends Controller
                     'warranty_months' => $product->warranty_months,
                     'meta' => $product->meta ?? [],
                     'stock' => $validBaseStock,
+                    'other_branches_stock' => ($otherLevels->get($product->id) ?? collect())
+                        ->groupBy('branch_id')
+                        ->map(fn ($rows, $bId) => [
+                            'branch' => $otherBranches->get($bId)?->name ?? 'Branch',
+                            'code' => $otherBranches->get($bId)?->code ?? '',
+                            'qty' => round((float) $rows->sum('quantity'), 2),
+                        ])
+                        ->values()
+                        ->all(),
                     'stock_formatted' => $isPharmacy ? $unitConverter->formatBreakdown($product, $validBaseStock) : null,
                     'has_expired_only' => $isPharmacy && $validBatches->isEmpty() && $batches->isNotEmpty(),
                     'product_batches' => $batches,
@@ -201,6 +218,7 @@ class TerminalController extends Controller
             'doctors' => $isPharmacy
                 ? Doctor::where('is_active', true)->orderBy('name')->get(['id', 'name', 'slmc_reg_no', 'specialization', 'phone'])
                 : [],
+            'sales_reps' => User::where('tenant_id', $user->tenant_id)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

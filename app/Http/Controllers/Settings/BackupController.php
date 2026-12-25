@@ -4,8 +4,13 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\AuditLogger;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -115,5 +120,153 @@ class BackupController extends Controller
         }, "altrix_backup_{$slug}_{$stamp}.json", [
             'Content-Type' => 'application/json; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * Safe Tenant JSON Database Restore (Back Up -> Restore Database):
+     * Restores missing or updated Categories, Suppliers, Customers, and Products for this shop.
+     */
+    public function restore(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'backup_file' => ['required', 'file', 'mimes:json,txt', 'max:20480'],
+        ]);
+
+        $user = $request->user();
+        $tenantId = $user->tenant_id;
+        $raw = file_get_contents($request->file('backup_file')->getRealPath());
+        $payload = json_decode($raw ?: '', true);
+
+        if (! is_array($payload) || ($payload['meta']['app'] ?? null) !== 'ALTRIX POS') {
+            return back()->with('error', __('Invalid ALTRIX POS JSON backup file.'));
+        }
+
+        $counts = DB::transaction(function () use ($payload, $tenantId): array {
+            $restored = ['categories' => 0, 'suppliers' => 0, 'customers' => 0, 'products' => 0];
+            $categoryMap = [];
+
+            foreach ($payload['categories'] ?? [] as $cat) {
+                $name = is_string($cat['name'] ?? null) ? json_decode($cat['name'], true) : ($cat['name'] ?? []);
+                if (! is_array($name) || empty($name['en'])) {
+                    continue;
+                }
+                $existing = Category::where('tenant_id', $tenantId)
+                    ->get()
+                    ->first(fn (Category $c) => ($c->name['en'] ?? '') === $name['en']);
+
+                if (! $existing) {
+                    $existing = Category::create([
+                        'tenant_id' => $tenantId,
+                        'name' => $name,
+                        'color' => $cat['color'] ?? null,
+                        'sort_order' => (int) ($cat['sort_order'] ?? 0),
+                    ]);
+                    $restored['categories']++;
+                }
+                if (isset($cat['id'])) {
+                    $categoryMap[$cat['id']] = $existing->id;
+                }
+            }
+
+            foreach ($payload['suppliers'] ?? [] as $sup) {
+                if (empty($sup['name'])) {
+                    continue;
+                }
+                $exists = Supplier::where('tenant_id', $tenantId)->where('name', $sup['name'])->exists();
+                if (! $exists) {
+                    Supplier::create([
+                        'tenant_id' => $tenantId,
+                        'name' => $sup['name'],
+                        'company_name' => $sup['company_name'] ?? null,
+                        'phone' => $sup['phone'] ?? null,
+                        'email' => $sup['email'] ?? null,
+                        'address' => $sup['address'] ?? null,
+                        'credit_days' => (int) ($sup['credit_days'] ?? 30),
+                        'balance_due' => (float) ($sup['balance_due'] ?? 0),
+                    ]);
+                    $restored['suppliers']++;
+                }
+            }
+
+            foreach ($payload['customers'] ?? [] as $cust) {
+                if (empty($cust['name'])) {
+                    continue;
+                }
+                $exists = Customer::where('tenant_id', $tenantId)
+                    ->where(function ($q) use ($cust): void {
+                        $q->where('name', $cust['name']);
+                        if (! empty($cust['phone'])) {
+                            $q->orWhere('phone', $cust['phone']);
+                        }
+                    })
+                    ->exists();
+
+                if (! $exists) {
+                    Customer::create([
+                        'tenant_id' => $tenantId,
+                        'name' => $cust['name'],
+                        'phone' => $cust['phone'] ?? null,
+                        'credit_limit' => (float) ($cust['credit_limit'] ?? 0),
+                        'balance' => (float) ($cust['balance'] ?? 0),
+                        'loyalty_points' => (int) ($cust['loyalty_points'] ?? 0),
+                    ]);
+                    $restored['customers']++;
+                }
+            }
+
+            foreach ($payload['products'] ?? [] as $prod) {
+                $name = is_string($prod['name'] ?? null) ? json_decode($prod['name'], true) : ($prod['name'] ?? []);
+                if (! is_array($name) || empty($name['en'])) {
+                    continue;
+                }
+
+                $exists = ! empty($prod['sku'])
+                    ? Product::where('tenant_id', $tenantId)->where('sku', $prod['sku'])->exists()
+                    : Product::where('tenant_id', $tenantId)->get()->contains(fn (Product $p) => ($p->name['en'] ?? '') === $name['en']);
+
+                if (! $exists) {
+                    Product::create([
+                        'tenant_id' => $tenantId,
+                        'category_id' => isset($prod['category_id'], $categoryMap[$prod['category_id']]) ? $categoryMap[$prod['category_id']] : null,
+                        'name' => $name,
+                        'brand_name' => $prod['brand_name'] ?? null,
+                        'generic_name' => $prod['generic_name'] ?? null,
+                        'strength' => $prod['strength'] ?? null,
+                        'sku' => $prod['sku'] ?? null,
+                        'barcode' => $prod['barcode'] ?? null,
+                        'type' => $prod['type'] ?? 'standard',
+                        'base_unit' => $prod['base_unit'] ?? 'pcs',
+                        'cost_price' => (float) ($prod['cost_price'] ?? 0),
+                        'sell_price' => (float) ($prod['sell_price'] ?? 0),
+                        'wholesale_price' => isset($prod['wholesale_price']) ? (float) $prod['wholesale_price'] : null,
+                        'reorder_level' => (float) ($prod['reorder_level'] ?? 0),
+                        'warranty_months' => (int) ($prod['warranty_months'] ?? 0),
+                        'track_stock' => (bool) ($prod['track_stock'] ?? true),
+                        'is_taxable' => (bool) ($prod['is_taxable'] ?? true),
+                        'is_active' => (bool) ($prod['is_active'] ?? true),
+                    ]);
+                    $restored['products']++;
+                }
+            }
+
+            return $restored;
+        });
+
+        AuditLogger::record(
+            'backup.restored',
+            "Restored shop backup (Products: {$counts['products']}, Customers: {$counts['customers']}, Suppliers: {$counts['suppliers']})",
+            $counts,
+            'warn',
+            'tenant',
+            $tenantId,
+            $user,
+        );
+
+        return back()->with('success', __('Backup restored! Added :p products, :c customers, :s suppliers, :cat categories.', [
+            'p' => $counts['products'],
+            'c' => $counts['customers'],
+            's' => $counts['suppliers'],
+            'cat' => $counts['categories'],
+        ]));
     }
 }

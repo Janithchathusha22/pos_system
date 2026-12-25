@@ -559,6 +559,20 @@ export default function ShopSettings({
                             >
                                 ⬇ {t('Download Shop Backup (JSON)')}
                             </a>
+                            <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-brand-500/40 bg-brand-50 px-4 text-sm font-semibold text-brand-700 shadow-xs transition hover:bg-brand-100">
+                                <span>♻ {t('Restore Backup (JSON)')}</span>
+                                <input
+                                    type="file"
+                                    accept=".json,application/json"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+                                        router.post('/settings/backup/restore', { backup_file: file }, { forceFormData: true, preserveScroll: true });
+                                        e.target.value = '';
+                                    }}
+                                />
+                            </label>
                             {dbDriver === 'sqlite' && (
                                 <a
                                     href="/settings/backup?format=sqlite"

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterShopController;
+use App\Http\Controllers\Branches\BranchNetworkController;
 use App\Http\Controllers\Clinic\ClinicBookingPortalController;
 use App\Http\Controllers\Clinic\ClinicChannelingController;
 use App\Http\Controllers\Clinic\ClinicConsultationController;
@@ -12,6 +13,8 @@ use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Finance\ChequeController;
+use App\Http\Controllers\Finance\DuesController;
 use App\Http\Controllers\Finance\ExpenseController;
 use App\Http\Controllers\Gym\GymIotController;
 use App\Http\Controllers\Gym\GymMemberController;
@@ -21,6 +24,7 @@ use App\Http\Controllers\Inventory\BarcodeController;
 use App\Http\Controllers\Inventory\CategoryController;
 use App\Http\Controllers\Inventory\GrnController;
 use App\Http\Controllers\Inventory\ProductController;
+use App\Http\Controllers\Inventory\ReorderController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\SupplierController;
 use App\Http\Controllers\Inventory\SupplierReturnController;
@@ -28,7 +32,9 @@ use App\Http\Controllers\InvoiceStudio\InvoicePlanController;
 use App\Http\Controllers\InvoiceStudio\InvoiceProfileController;
 use App\Http\Controllers\InvoiceStudio\InvoiceStudioAuthController;
 use App\Http\Controllers\InvoiceStudio\InvoiceStudioController;
+use App\Http\Controllers\Manufacturing\ManufacturingController;
 use App\Http\Controllers\Ops\KitchenController;
+use App\Http\Controllers\Ops\ShippingController;
 use App\Http\Controllers\Ops\TableController;
 use App\Http\Controllers\Pharmacy\DoctorController;
 use App\Http\Controllers\Pharmacy\PrescriptionController;
@@ -127,6 +133,27 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
     Route::post('/branch', [PreferenceController::class, 'branch'])->name('branch.switch');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    /* ---------------- Connected Multi-Branch Hub ---------------- */
+    Route::middleware('role:owner|manager')->group(function () {
+        Route::get('/branches/network', [BranchNetworkController::class, 'index'])->name('branches.network');
+        Route::put('/branches/{branch}', [BranchNetworkController::class, 'updateBranch'])->name('branches.update')->middleware('role:owner');
+    });
+
+    /* ---------------- Manufacturing & Assembly module ---------------- */
+    Route::prefix('manufacturing')->name('manufacturing.')->middleware('role:owner|manager')->group(function () {
+        Route::get('/', [ManufacturingController::class, 'index'])->name('index');
+        Route::post('/bom', [ManufacturingController::class, 'saveBom'])->name('bom.save');
+        Route::post('/build', [ManufacturingController::class, 'build'])->name('build');
+    });
+
+    /* ---------------- Shipping & Delivery Dispatch module ---------------- */
+    Route::prefix('shipping')->name('shipping.')->group(function () {
+        Route::get('/', [ShippingController::class, 'index'])->name('index');
+        Route::post('/', [ShippingController::class, 'store'])->name('store');
+        Route::patch('/{job}/status', [ShippingController::class, 'updateStatus'])->name('status');
+        Route::post('/{job}/expense', [ShippingController::class, 'addExpense'])->name('expense')->middleware('role:owner|manager');
+    });
 
     /* ---------------- POS Billing module ---------------- */
     Route::prefix('pos')->name('pos.')->group(function () {
@@ -249,8 +276,12 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
         Route::post('/stock/adjust', [StockController::class, 'adjust'])->name('stock.adjust');
         Route::post('/stock/serials', [StockController::class, 'bulkAddSerials'])->name('stock.serials.store');
         Route::get('/barcodes', [BarcodeController::class, 'index'])->name('barcodes.index');
+        Route::get('/reorder', [ReorderController::class, 'index'])->name('reorder.index');
         Route::get('/returns', [SupplierReturnController::class, 'index'])->name('returns.index');
         Route::post('/returns', [SupplierReturnController::class, 'store'])->name('returns.store');
+        Route::post('/transfers', [BranchNetworkController::class, 'storeTransfer'])->name('transfers.store');
+        Route::post('/transfers/{transfer}/receive', [BranchNetworkController::class, 'receiveTransfer'])->name('transfers.receive');
+        Route::post('/transfers/{transfer}/cancel', [BranchNetworkController::class, 'cancelTransfer'])->name('transfers.cancel');
     });
 
     /* ---------------- Finance & Cashbook module ---------------- */
@@ -258,6 +289,10 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
         Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+        Route::get('/cheques', [ChequeController::class, 'index'])->name('cheques.index');
+        Route::post('/cheques', [ChequeController::class, 'store'])->name('cheques.store');
+        Route::patch('/cheques/{cheque}/status', [ChequeController::class, 'updateStatus'])->name('cheques.status');
+        Route::get('/dues', [DuesController::class, 'index'])->name('dues.index');
     });
 
     /* ---------------- Reports module ---------------- */
@@ -302,6 +337,7 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store')->middleware('role:owner');
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index')->middleware('role:owner');
         Route::get('/backup', [BackupController::class, 'download'])->name('backup.download')->middleware('role:owner');
+        Route::post('/backup/restore', [BackupController::class, 'restore'])->name('backup.restore')->middleware('role:owner');
         Route::post('/sample-data', [SampleDataController::class, 'store'])->name('sample-data.store')->middleware('role:owner');
     });
 });

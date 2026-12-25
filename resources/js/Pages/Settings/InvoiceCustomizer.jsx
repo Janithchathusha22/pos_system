@@ -1,8 +1,9 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PrintPortal from '../../Components/PrintPortal';
 import Receipt, { defaultInvoiceHeading } from '../../Components/Receipt';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
+import { downloadElementAsPdf, downloadElementAsPng } from '../../lib/downloadInvoice';
 import { useT } from '../../lib/i18n';
 
 const FALLBACK_SWATCHES = ['#0f6a5c', '#0f172a', '#1d4ed8', '#4338ca', '#7c3aed', '#be123c', '#9f1239', '#b45309', '#d97706', '#047857', '#0e7490', '#334155'];
@@ -16,6 +17,8 @@ export default function InvoiceCustomizer({
     const { t } = useT();
     const { auth, translations, locale, branch } = usePage().props;
     const isOwner = Boolean(auth?.user?.is_owner || auth?.user?.roles?.includes?.('owner'));
+    const previewRef = useRef(null);
+    const [downloading, setDownloading] = useState(null);
     const savedInv = settings.invoice_settings ?? {};
     const defaultHeading = defaultInvoiceHeading(settings.industry, Number(settings.vat_rate) > 0);
 
@@ -118,6 +121,21 @@ export default function InvoiceCustomizer({
         router.delete(endpoint, { data: payload, preserveScroll: true });
     };
 
+    const handleDownload = async (type) => {
+        if (!previewRef.current || downloading) return;
+        setDownloading(type);
+        try {
+            const name = `sample-${settings.name || 'invoice'}-${inv.layout}`;
+            if (type === 'pdf') {
+                await downloadElementAsPdf(previewRef.current, name, inv.layout);
+            } else {
+                await downloadElementAsPng(previewRef.current, name);
+            }
+        } finally {
+            setDownloading(null);
+        }
+    };
+
     return (
         <>
             <Head title={t('Invoice Customizer')} />
@@ -128,6 +146,12 @@ export default function InvoiceCustomizer({
                     <div className="flex flex-wrap items-center gap-2">
                         <Button type="button" variant="secondary" href="/settings/shop">
                             {t('Shop Settings')}
+                        </Button>
+                        <Button type="button" variant="secondary" disabled={Boolean(downloading)} onClick={() => handleDownload('png')}>
+                            {downloading === 'png' ? t('Preparing…') : `🖼 ${t('Download PNG')}`}
+                        </Button>
+                        <Button type="button" variant="accent" disabled={Boolean(downloading)} onClick={() => handleDownload('pdf')}>
+                            {downloading === 'pdf' ? t('Preparing…') : `⬇ ${t('Download PDF')}`}
                         </Button>
                         <Button type="button" variant="primary" onClick={() => window.print()}>
                             🖨 {t('Test Print Sample')}
@@ -467,21 +491,31 @@ export default function InvoiceCustomizer({
                 {/* Right Sticky Live Preview */}
                 <div className="lg:col-span-5">
                     <div className="sticky top-20">
-                        <div className="mb-2 flex items-center justify-between">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('Live Invoice Preview')}</span>
-                            <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft ring-1 ring-line">
-                                {inv.layout === 'a4' ? `A4 · ${inv.template}` : inv.layout === 'thermal_58' ? '58mm Thermal' : '80mm Thermal'}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                                <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft ring-1 ring-line">
+                                    {inv.layout === 'a4' ? `A4 · ${inv.template}` : inv.layout === 'thermal_58' ? '58mm Thermal' : '80mm Thermal'}
+                                </span>
+                                <Button size="sm" variant="secondary" disabled={Boolean(downloading)} onClick={() => handleDownload('png')}>
+                                    {downloading === 'png' ? '…' : 'PNG'}
+                                </Button>
+                                <Button size="sm" variant="primary" disabled={Boolean(downloading)} onClick={() => handleDownload('pdf')}>
+                                    {downloading === 'pdf' ? '…' : '⬇ PDF'}
+                                </Button>
+                            </div>
                         </div>
                         <div className="max-h-[760px] overflow-auto rounded-2xl border border-line bg-slate-200 p-3 shadow-inner">
                             <div className={inv.layout === 'a4' ? 'origin-top-left w-[794px] scale-[0.58]' : 'origin-top scale-[0.76]'}>
-                                <Receipt
-                                    forPrint
-                                    sale={sampleSale}
-                                    tenant={previewTenant}
-                                    dictionary={translations}
-                                    locale={settings.default_locale || locale}
-                                />
+                                <div ref={previewRef} className="inline-block bg-white">
+                                    <Receipt
+                                        forPrint
+                                        sale={sampleSale}
+                                        tenant={previewTenant}
+                                        dictionary={translations}
+                                        locale={settings.default_locale || locale}
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>

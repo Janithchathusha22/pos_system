@@ -1,10 +1,11 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import DosageLabels, { formatDosageText } from '../../../Components/DosageLabels';
 import PrintPortal from '../../../Components/PrintPortal';
 import Receipt from '../../../Components/Receipt';
 import WarrantyCertificate from '../../../Components/WarrantyCertificate';
 import { Badge, Button, Card, Checkbox, Field, Input, Modal, PageHeader, Select, Table } from '../../../Components/ui';
+import { downloadElementAsPdf, downloadElementAsPng } from '../../../lib/downloadInvoice';
 import { useT } from '../../../lib/i18n';
 import { money, num } from '../../../lib/util';
 import { buildSaleWhatsAppUrl } from '../../../lib/whatsapp';
@@ -21,7 +22,24 @@ export default function SaleShow({ sale }) {
     const [voiding, setVoiding] = useState(false);
     const [returning, setReturning] = useState(false);
     const [rxImageModal, setRxImageModal] = useState(false);
+    const [downloading, setDownloading] = useState(null);
+    const receiptRef = useRef(null);
     const form = useForm({ pin: '', reason: '' });
+
+    const handleDownload = async (type) => {
+        if (!receiptRef.current || downloading) return;
+        setDownloading(type);
+        try {
+            const layout = printMode === 'receipt' ? receiptLayout : 'a4';
+            if (type === 'pdf') {
+                await downloadElementAsPdf(receiptRef.current, sale.invoice_no, layout);
+            } else {
+                await downloadElementAsPng(receiptRef.current, sale.invoice_no);
+            }
+        } finally {
+            setDownloading(null);
+        }
+    };
 
     const returnableItems = (sale.items ?? []).filter((item) => Math.max(0, Number(item.quantity) - Number(item.returned_qty || 0)) > 0.001);
     const hasReturns = (sale.returns ?? []).length > 0;
@@ -142,6 +160,12 @@ export default function SaleShow({ sale }) {
                         </Button>
                         <Button variant="secondary" onClick={() => triggerPrint('receipt')}>
                             {t('Print Receipt')}
+                        </Button>
+                        <Button variant="secondary" disabled={Boolean(downloading)} onClick={() => handleDownload('png')}>
+                            {downloading === 'png' ? t('Preparing…') : `🖼 ${t('Download PNG')}`}
+                        </Button>
+                        <Button variant="primary" disabled={Boolean(downloading)} onClick={() => handleDownload('pdf')}>
+                            {downloading === 'pdf' ? t('Preparing…') : `⬇ ${t('Download PDF')}`}
                         </Button>
                         <a
                             href={buildSaleWhatsAppUrl(sale, tenant)}
@@ -338,22 +362,24 @@ export default function SaleShow({ sale }) {
                 </div>
 
                 <div className="rounded-xl border border-line bg-white p-3 shadow-sm">
-                    {printMode === 'warranty' && showWarranty ? (
-                        <div className="w-[185mm] max-w-full">
-                            <WarrantyCertificate sale={sale} />
-                        </div>
-                    ) : printMode === 'labels' && isPharmacy ? (
-                        <DosageLabels sale={sale} locale={printLocale} />
-                    ) : (
-                        <Receipt
-                            forPrint
-                            sale={{ ...sale, locale: printLocale }}
-                            tenant={tenant}
-                            dictionary={translations}
-                            locale={printLocale}
-                            layoutOverride={receiptLayout}
-                        />
-                    )}
+                    <div ref={receiptRef} className="inline-block bg-white">
+                        {printMode === 'warranty' && showWarranty ? (
+                            <div className="w-[185mm] max-w-full">
+                                <WarrantyCertificate sale={sale} />
+                            </div>
+                        ) : printMode === 'labels' && isPharmacy ? (
+                            <DosageLabels sale={sale} locale={printLocale} />
+                        ) : (
+                            <Receipt
+                                forPrint
+                                sale={{ ...sale, locale: printLocale }}
+                                tenant={tenant}
+                                dictionary={translations}
+                                locale={printLocale}
+                                layoutOverride={receiptLayout}
+                            />
+                        )}
+                    </div>
                 </div>
 
                 <PrintPortal>

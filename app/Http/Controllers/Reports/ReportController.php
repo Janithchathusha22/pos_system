@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\ControlledDrugLog;
 use App\Models\Grn;
 use App\Models\Payment;
@@ -10,6 +11,7 @@ use App\Models\ProductBatch;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -39,27 +41,38 @@ class ReportController extends Controller
 
     public function dailySales(Request $request): Response|StreamedResponse
     {
-        $branchId = $request->user()->branch_id;
+        $user = $request->user();
+        $branchFilter = $request->string('branch')->toString() ?: (string) $user->branch_id;
         $from = $request->string('from')->toString() ?: today()->subDays(6)->toDateString();
         $to = $request->string('to')->toString() ?: today()->toDateString();
 
+        $branches = Branch::orderBy('id')->get(['id', 'name', 'code']);
+
         $salesQuery = Sale::query()
-            ->where('branch_id', $branchId)
             ->where('status', 'completed')
             ->whereDate('created_at', '>=', $from)
             ->whereDate('created_at', '<=', $to);
 
+        if ($branchFilter !== 'all' || ! $user->isManager()) {
+            $targetBranchId = ($user->isManager() && is_numeric($branchFilter))
+                ? (int) $branchFilter
+                : (int) $user->branch_id;
+            $salesQuery->where('branch_id', $targetBranchId);
+            $branchFilter = (string) $targetBranchId;
+        }
+
         if ($request->string('export')->toString() === 'csv') {
             $invoices = (clone $salesQuery)
-                ->with(['customer:id,name,phone', 'user:id,name', 'payments'])
+                ->with(['customer:id,name,phone', 'user:id,name', 'salesRep:id,name', 'branch:id,name,code', 'payments'])
                 ->latest()
                 ->get();
 
             return $this->streamCsv(
                 "daily_sales_vat_{$from}_to_{$to}.csv",
-                ['Date/Time', 'Invoice No', 'Customer', 'Phone', 'Order Type', 'Subtotal', 'Discount', 'Service Charge', 'VAT', 'SSCL', 'Total', 'Payments', 'Cashier'],
+                ['Date/Time', 'Branch', 'Invoice No', 'Customer', 'Phone', 'Order Type', 'Subtotal', 'Discount', 'Service Charge', 'VAT', 'SSCL', 'Total', 'Payments', 'Cashier', 'Sales Rep'],
                 $invoices->map(fn (Sale $s) => [
                     $s->created_at?->format('Y-m-d H:i:s'),
+                    $s->branch?->name ?? '',
                     $s->invoice_no,
                     $s->customer?->name ?? 'Walk-in',
                     $s->customer?->phone ?? '',
@@ -72,6 +85,7 @@ class ReportController extends Controller
                     number_format((float) $s->total, 2, '.', ''),
                     $s->payments->map(fn ($p) => strtoupper($p->method).': '.number_format((float) $p->amount, 2, '.', ''))->implode(' | '),
                     $s->user?->name ?? '',
+                    $s->salesRep?->name ?? $s->user?->name ?? '',
                 ])
             );
         }
@@ -89,8 +103,26 @@ class ReportController extends Controller
             ->orderByDesc('day')
             ->get();
 
+        $byRep = (clone $salesQuery)
+            ->with(['salesRep:id,name', 'user:id,name'])
+            ->selectRaw('COALESCE(sales_rep_id, user_id) as rep_id, COUNT(*) as sales_count, COALESCE(SUM(total), 0) as revenue')
+            ->groupByRaw('COALESCE(sales_rep_id, user_id)')
+            ->orderByDesc('revenue')
+            ->get()
+            ->map(function ($row) {
+                $repName = $row->rep_id ? (User::find($row->rep_id)?->name ?? 'Staff') : 'Staff';
+
+                return [
+                    'rep_id' => $row->rep_id,
+                    'name' => $repName,
+                    'sales_count' => (int) $row->sales_count,
+                    'revenue' => round((float) $row->revenue, 2),
+                ];
+            });
+
         return Inertia::render('Reports/DailySales', [
-            'filters' => ['from' => $from, 'to' => $to],
+            'filters' => ['from' => $from, 'to' => $to, 'branch' => $branchFilter],
+            'branches' => $branches,
             'summary' => [
                 'revenue' => round((float) (clone $salesQuery)->sum('total'), 2),
                 'count' => (clone $salesQuery)->count(),
@@ -100,6 +132,7 @@ class ReportController extends Controller
                     : 0,
             ],
             'byPayment' => $byPayment,
+            'byRep' => $byRep,
             'daily' => $daily,
         ]);
     }

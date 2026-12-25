@@ -16,9 +16,10 @@ class BranchController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'code' => ['required', 'alpha_num', 'max:8', Rule::unique('branches', 'code')->where('tenant_id', $request->user()->tenant_id)],
             'address' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
         ]);
 
-        Branch::create([...$data, 'code' => strtoupper($data['code'])]);
+        Branch::create([...$data, 'code' => strtoupper($data['code']), 'is_active' => true]);
 
         return back()->with('success', __('Branch added.'));
     }

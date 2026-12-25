@@ -11,7 +11,7 @@ export default function GrnCreate({ suppliers, products }) {
     const [lookup, setLookup] = useState('');
     const [supplierModal, setSupplierModal] = useState(false);
     const supplierForm = useForm({ name: '', company_name: '', phone: '', credit_days: 30 });
-    const form = useForm({ supplier_id: '', supplier_invoice: '', paid_amount: 0, notes: '', items: [] });
+    const form = useForm({ supplier_id: '', supplier_invoice: '', discount: 0, paid_amount: 0, notes: '', items: [] });
     const { data, setData } = form;
     const productById = (id) => products.find((p) => p.id === Number(id));
 
@@ -39,7 +39,9 @@ export default function GrnCreate({ suppliers, products }) {
                       product_id: product.id,
                       variant_id: null,
                       quantity: product.type === 'serial' ? 0 : 1,
+                      free_bonus_qty: 0,
                       cost_price: product.cost_price,
+                      new_sell_price: product.sell_price,
                       batch_no: '',
                       expiry_date: '',
                       serials: [],
@@ -66,12 +68,13 @@ export default function GrnCreate({ suppliers, products }) {
 
     const update = (index, changes) => setData('items', data.items.map((item, i) => (i === index ? { ...item, ...changes } : item)));
 
-    const total = data.items.reduce((sum, item) => {
+    const subtotal = data.items.reduce((sum, item) => {
         if (isPharmacy) {
             return sum + Number(item.paid_qty || 0) * Number(item.unit_cost || 0);
         }
         return sum + (productById(item.product_id)?.type === 'serial' ? item.serials.length : Number(item.quantity || 0)) * Number(item.cost_price || 0);
     }, 0);
+    const total = Math.max(0, subtotal - Number(data.discount || 0));
 
     const matches = lookup.trim()
         ? products
@@ -120,6 +123,11 @@ export default function GrnCreate({ suppliers, products }) {
                         <Field label={t('Supplier invoice no.')}>
                             <Input value={data.supplier_invoice} onChange={(e) => setData('supplier_invoice', e.target.value)} />
                         </Field>
+                        {!isPharmacy && (
+                            <Field label={t('Vendor Discount (LKR)')} error={form.errors.discount}>
+                                <Input type="number" min="0" step="0.01" value={data.discount} onChange={(e) => setData('discount', e.target.value)} />
+                            </Field>
+                        )}
                         <Field label={t('Paid Now (LKR)')} error={form.errors.paid_amount}>
                             <Input type="number" min="0" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
                         </Field>
@@ -197,13 +205,22 @@ export default function GrnCreate({ suppliers, products }) {
                                 );
                             }
 
+                            const costNum = Number(item.cost_price || 0);
+                            const sellNum = Number(item.new_sell_price ?? product?.sell_price ?? 0);
+                            const marginPct = sellNum > 0 ? Math.round(((sellNum - costNum) / sellNum) * 100) : 0;
+
                             return (
                                 <li key={index} className="space-y-2 p-3">
-                                    <div className="grid gap-2 sm:grid-cols-[1.5fr_repeat(4,1fr)_auto] sm:items-end">
+                                    <div className="grid gap-2 sm:grid-cols-[1.5fr_repeat(5,1fr)_auto] sm:items-end">
                                         <div>
                                             <div className="font-semibold">{tr(product?.name)}</div>
                                             <div className="text-xs text-ink-soft">
                                                 {t(product?.type)} · {product?.base_unit}
+                                                {sellNum > 0 && (
+                                                    <span className={`ml-2 font-bold ${marginPct >= 15 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                                        Margin: {marginPct}%
+                                                    </span>
+                                                )}
                                                 {product?.type === 'serial' && (
                                                     <Badge tone="brand" className="ml-1.5">
                                                         {item.serials.length} S/N
@@ -216,12 +233,20 @@ export default function GrnCreate({ suppliers, products }) {
                                                 <Input type="number" disabled value={item.serials.length} />
                                             </Field>
                                         ) : (
-                                            <Field label={`${t('Quantity')} (${product?.base_unit})`}>
-                                                <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
-                                            </Field>
+                                            <>
+                                                <Field label={`${t('Paid Qty')} (${product?.base_unit})`}>
+                                                    <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => update(index, { quantity: e.target.value })} />
+                                                </Field>
+                                                <Field label={t('Free Qty (Bonus)')}>
+                                                    <Input type="number" min="0" step="any" value={item.free_bonus_qty ?? 0} onChange={(e) => update(index, { free_bonus_qty: e.target.value })} />
+                                                </Field>
+                                            </>
                                         )}
                                         <Field label={t('Unit cost')}>
                                             <Input type="number" min="0" step="any" value={item.cost_price} onChange={(e) => update(index, { cost_price: e.target.value })} />
+                                        </Field>
+                                        <Field label={t('New Sell Price')}>
+                                            <Input type="number" min="0" step="any" value={item.new_sell_price ?? ''} onChange={(e) => update(index, { new_sell_price: e.target.value })} />
                                         </Field>
                                         {product?.type === 'batch' && (
                                             <>

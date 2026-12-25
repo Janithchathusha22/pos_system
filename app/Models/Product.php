@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\DB;
     'tenant_id', 'category_id', 'name', 'brand_name', 'generic_name', 'strength', 'dosage_form',
     'rack_location', 'drug_schedule', 'requires_prescription', 'sku', 'barcode', 'type',
     'base_unit', 'base_unit_name', 'units_per_card', 'cards_per_box', 'allow_loose_selling',
-    'cost_price', 'sell_price', 'wholesale_price', 'track_stock', 'is_taxable',
-    'send_to_kitchen', 'reorder_level', 'warranty_months', 'meta', 'is_active',
+    'cost_price', 'assembly_overhead_cost', 'sell_price', 'wholesale_price', 'track_stock', 'is_taxable',
+    'send_to_kitchen', 'auto_build', 'reorder_level', 'warranty_months', 'meta', 'is_active',
 ])]
 class Product extends Model
 {
@@ -34,6 +34,7 @@ class Product extends Model
             'name' => 'array',
             'meta' => 'array',
             'cost_price' => 'decimal:2',
+            'assembly_overhead_cost' => 'decimal:2',
             'sell_price' => 'decimal:2',
             'wholesale_price' => 'decimal:2',
             'reorder_level' => 'decimal:3',
@@ -44,6 +45,7 @@ class Product extends Model
             'track_stock' => 'boolean',
             'is_taxable' => 'boolean',
             'send_to_kitchen' => 'boolean',
+            'auto_build' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
