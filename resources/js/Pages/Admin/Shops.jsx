@@ -43,9 +43,14 @@ export default function Shops({ tenants = [], stats = {} }) {
                     { label: t('Platform Sales Volume'), value: money(stats.platform_gmv ?? 0, 'LKR'), tone: 'text-amber-300' },
                 ]}
             >
-                <Button variant="accent" href="/register">
-                    + {t('Create Client Shop')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" href="/admin/invoice-studio">
+                        ✨ Invoice Studio Admin
+                    </Button>
+                    <Button variant="accent" href="/register">
+                        + {t('Create Client Shop')}
+                    </Button>
+                </div>
             </TechHero>
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

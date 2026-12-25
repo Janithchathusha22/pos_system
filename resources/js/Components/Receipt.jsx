@@ -1,4 +1,5 @@
 import { formatDosageText } from './DosageLabels';
+import InvoiceCanvas from './InvoiceCanvas';
 import { pick, translate } from '../lib/i18n';
 import { num } from '../lib/util';
 
@@ -46,189 +47,93 @@ export default function Receipt({ sale, tenant, dictionary, locale, layoutOverri
     const footerText = pick(tenant?.receipt_footer, lang);
 
     if (activeLayout === 'a4') {
+        const mappedItems = (sale.items ?? []).map((item) => {
+            const dosageText = formatDosageText(item.dosage_instruction_json, lang);
+            const metaLines = [];
+            (item.allocations ?? [])
+                .filter((a) => a.serial || a.batch_no)
+                .forEach((a) => {
+                    metaLines.push(
+                        a.serial
+                            ? `IMEI/S/N: ${a.serial}`
+                            : `${t('Batch')} ${a.batch_no}${a.expiry_date ? ` · ${t('Exp')} ${a.expiry_date}` : ''}`,
+                    );
+                });
+            if (dosageText) {
+                metaLines.push(`Rx: ${dosageText}`);
+            }
+
+            return {
+                title: item.brand_name ? `${item.brand_name} ${item.strength || ''}` : pick(item.name, lang),
+                quantity: item.quantity,
+                unit: item.unit_name,
+                unit_price: item.unit_price,
+                discount: item.discount,
+                line_total: item.line_total,
+                meta_lines: metaLines,
+            };
+        });
+
+        const rxMeta = sale.prescription && (sale.prescription.doctor_name || sale.prescription.slmc_no)
+            ? `Dr / SLMC: ${[sale.prescription.doctor_name, sale.prescription.slmc_no].filter(Boolean).join(' · ')}`
+            : null;
+
         return (
-            <div
-                className={`${areaClass}mx-auto w-full max-w-[794px] bg-white p-8 font-sans text-slate-900 shadow-xs`}
-                style={{ fontSize: 13, lineHeight: 1.45 }}
-                lang={lang}
-            >
-                <div className="mb-6 h-1.5 w-full rounded-full" style={{ backgroundColor: accent }} />
-
-                <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-5">
-                    <div className="flex items-start gap-4">
-                        {showLogo && tenant?.logo_path && (
-                            <img
-                                src={tenant.logo_path}
-                                alt={tenant?.name || 'Shop Logo'}
-                                className="h-16 w-auto max-w-[140px] object-contain"
-                            />
-                        )}
-                        <div>
-                            <div className="text-xl font-extrabold tracking-tight text-slate-900">{shopTitle}</div>
-                            {subheading && <div className="mt-0.5 text-xs font-semibold text-slate-600">{subheading}</div>}
-                            {address && <div className="mt-1 max-w-sm whitespace-pre-line text-xs text-slate-600">{address}</div>}
-                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-600">
-                                {tenant?.phone && <span>Tel: {tenant.phone}</span>}
-                                {email && <span>{email}</span>}
-                                {tenant?.vat_number && <span>VAT: {tenant.vat_number}</span>}
-                                {tenant?.pharmacy_license_no && <span>NMRA: {tenant.pharmacy_license_no}</span>}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="text-right">
-                        <div
-                            className="inline-block rounded-lg px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white"
-                            style={{ backgroundColor: accent }}
-                        >
-                            {heading}
-                        </div>
-                        <div className="mt-2 text-lg font-extrabold text-slate-900">{sale.invoice_no}</div>
-                        <div className="text-xs text-slate-600">{new Date(sale.created_at).toLocaleString('en-GB')}</div>
-                        {sale.status === 'voided' && (
-                            <div className="mt-1 inline-block rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
-                                *** {t('VOID')} ***
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                <div className="my-5 grid gap-4 rounded-xl bg-slate-50 p-4 text-xs sm:grid-cols-2">
-                    {showCustomer && (
-                        <div>
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                {tenant?.features?.includes('pharmacy') ? t('Patient') : t('Customer')}
-                            </div>
-                            <div className="mt-0.5 text-sm font-bold text-slate-900">
-                                {sale.customer?.name || (tenant?.features?.includes('pharmacy') ? t('Walk-in Patient') : t('Walk-in customer'))}
-                            </div>
-                            {sale.customer?.phone && <div className="text-slate-600">{sale.customer.phone}</div>}
-                            {sale.prescription && (sale.prescription.doctor_name || sale.prescription.slmc_no) && (
-                                <div className="mt-1 text-slate-600">
-                                    Dr / SLMC: {[sale.prescription.doctor_name, sale.prescription.slmc_no].filter(Boolean).join(' · ')}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    <div className={showCustomer ? 'sm:text-right' : ''}>
-                        {showCashier && sale.cashier && (
-                            <div>
-                                <span className="text-slate-500">{t('Cashier')}: </span>
-                                <span className="font-semibold text-slate-900">{sale.cashier}</span>
-                            </div>
-                        )}
-                        {sale.branch?.name && (
-                            <div>
-                                <span className="text-slate-500">{t('Branch')}: </span>
-                                <span className="font-semibold text-slate-900">{sale.branch.name}</span>
-                            </div>
-                        )}
-                        {sale.offline_ref && (
-                            <div className="font-mono text-[11px] text-slate-500">{sale.offline_ref}</div>
-                        )}
-                    </div>
-                </div>
-
-                <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                        <tr style={{ backgroundColor: accent }} className="text-white">
-                            <th className="rounded-tl-lg px-3 py-2 font-bold">#</th>
-                            <th className="px-3 py-2 font-bold">{t('Item')}</th>
-                            <th className="px-3 py-2 text-right font-bold">{t('Qty')}</th>
-                            <th className="px-3 py-2 text-right font-bold">{t('Unit Price')}</th>
-                            <th className="px-3 py-2 text-right font-bold">{t('Discount')}</th>
-                            <th className="rounded-tr-lg px-3 py-2 text-right font-bold">{t('Total')}</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 border-b border-slate-200">
-                        {(sale.items ?? []).map((item, index) => {
-                            const dosageText = formatDosageText(item.dosage_instruction_json, lang);
-                            return (
-                                <tr key={index}>
-                                    <td className="tabular px-3 py-2.5 text-slate-500">{index + 1}</td>
-                                    <td className="px-3 py-2.5">
-                                        <div className="font-semibold text-slate-900">
-                                            {item.brand_name ? `${item.brand_name} ${item.strength || ''}` : pick(item.name, lang)}
-                                        </div>
-                                        {item.allocations?.filter((a) => a.serial || a.batch_no).map((a, i) => (
-                                            <div key={i} className="font-mono text-[11px] text-slate-500">
-                                                {a.serial ? `IMEI/S/N: ${a.serial}` : `${t('Batch')} ${a.batch_no}${a.expiry_date ? ` · ${t('Exp')} ${a.expiry_date}` : ''}`}
-                                            </div>
-                                        ))}
-                                        {dosageText && (
-                                            <div className="text-[11px] font-semibold text-emerald-700">Rx: {dosageText}</div>
-                                        )}
-                                    </td>
-                                    <td className="tabular px-3 py-2.5 text-right">{num(item.quantity, 3)} {item.unit_name}</td>
-                                    <td className="tabular px-3 py-2.5 text-right">{num(item.unit_price)}</td>
-                                    <td className="tabular px-3 py-2.5 text-right">{Number(item.discount) > 0 ? `-${num(item.discount)}` : '—'}</td>
-                                    <td className="tabular px-3 py-2.5 text-right font-bold text-slate-900">{num(item.line_total)}</td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-
-                <div className="mt-6 flex flex-wrap items-start justify-between gap-6">
-                    <div className="min-w-[220px] flex-1 space-y-2 text-xs">
-                        <div className="font-bold uppercase tracking-wider text-slate-500">{t('Payments')}</div>
-                        {(sale.payments ?? []).map((payment, index) => (
-                            <div key={index} className="flex max-w-xs justify-between border-b border-dashed border-slate-200 pb-1">
-                                <span>{methods[payment.method] ?? payment.method}</span>
-                                <span className="tabular font-semibold">{tenant?.currency} {num(payment.amount)}</span>
-                            </div>
-                        ))}
-                        {Number(sale.change) > 0 && (
-                            <div className="flex max-w-xs justify-between text-slate-600">
-                                <span>{t('Change')}</span>
-                                <span className="tabular font-semibold">{tenant?.currency} {num(sale.change)}</span>
-                            </div>
-                        )}
-                        {sale.customer && Number(sale.customer.balance) > 0 && (
-                            <div className="flex max-w-xs justify-between text-red-700">
-                                <span>{t('Credit balance')}</span>
-                                <span className="tabular font-semibold">{tenant?.currency} {num(sale.customer.balance)}</span>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="w-64 space-y-1.5 rounded-xl bg-slate-50 p-4 text-xs">
-                        <Row label={t('Subtotal')} value={sale.subtotal} />
-                        {Number(sale.discount) > 0 && <Row label={t('Discount')} value={-sale.discount} />}
-                        {Number(sale.service_charge) > 0 && <Row label={t('Service Charge')} value={sale.service_charge} />}
-                        {Number(sale.vat) > 0 && <Row label={`${t('VAT')}${tenant?.prices_include_tax ? ` (${t('incl.')})` : ''}`} value={sale.vat} />}
-                        {Number(sale.sscl) > 0 && <Row label={`SSCL${tenant?.prices_include_tax ? ` (${t('incl.')})` : ''}`} value={sale.sscl} />}
-                        <div className="mt-2 flex justify-between border-t border-slate-300 pt-2 text-base font-extrabold tabular" style={{ color: accent }}>
-                            <span>{t('Total')}</span>
-                            <span>{tenant?.currency} {num(sale.total)}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {terms && (
-                    <div className="mt-6 rounded-xl border border-slate-200 p-3 text-[11px] whitespace-pre-line text-slate-600">
-                        <div className="mb-1 font-bold uppercase tracking-wider text-slate-700">{t('Terms & Conditions')}</div>
-                        {terms}
-                    </div>
-                )}
-
-                {showSignature && (
-                    <div className="mt-10 grid grid-cols-2 gap-12 pt-4 text-center text-xs text-slate-600">
-                        <div>
-                            <div className="border-t border-slate-400 pt-1.5 font-semibold">{t('Customer Signature')}</div>
-                        </div>
-                        <div>
-                            <div className="border-t border-slate-400 pt-1.5 font-semibold">{t('Authorized Signature')}</div>
-                        </div>
-                    </div>
-                )}
-
-                {footerText && (
-                    <div className="mt-6 border-t border-slate-200 pt-3 text-center text-xs font-medium text-slate-600">
-                        {footerText}
-                    </div>
-                )}
-            </div>
+            <InvoiceCanvas
+                forPrint={forPrint}
+                locale={lang}
+                t={t}
+                watermarkText={sale.status === 'voided' ? t('VOID') : null}
+                branding={{
+                    business_name: shopTitle,
+                    heading,
+                    subheading,
+                    address,
+                    phone: tenant?.phone || '',
+                    email,
+                    tax_no: tenant?.vat_number ? `VAT: ${tenant.vat_number}` : (tenant?.pharmacy_license_no ? `NMRA: ${tenant.pharmacy_license_no}` : ''),
+                    currency: tenant?.currency || 'LKR',
+                    logo_path: tenant?.logo_path || null,
+                    header_image_path: inv.header_image_path || null,
+                    signature_image_path: inv.signature_image_path || null,
+                    template: inv.template || 'classic',
+                    primary_color: accent,
+                    header_style: inv.header_style || 'solid',
+                    bank_details: inv.bank_details || '',
+                    terms,
+                    footer: footerText,
+                    show_logo: showLogo,
+                    show_header_image: inv.show_header_image !== false,
+                    show_bank_details: inv.show_bank_details !== false,
+                    show_cashier: showCashier,
+                    show_customer: showCustomer,
+                    show_signature: showSignature,
+                }}
+                invoice={{
+                    invoice_no: sale.invoice_no,
+                    issue_date: new Date(sale.created_at).toLocaleString('en-GB'),
+                    currency: tenant?.currency || 'LKR',
+                    heading,
+                    customer_label: tenant?.features?.includes('pharmacy') ? t('Patient') : t('Customer'),
+                    client_name: sale.customer?.name || (tenant?.features?.includes('pharmacy') ? t('Walk-in Patient') : t('Walk-in customer')),
+                    client_phone: sale.customer?.phone || '',
+                    extra_customer_meta: rxMeta,
+                    cashier: sale.cashier || '',
+                    branch_name: sale.branch?.name || '',
+                    offline_ref: sale.offline_ref || '',
+                    items: mappedItems,
+                    payments: (sale.payments ?? []).map((p) => ({ label: methods[p.method] ?? p.method, amount: p.amount })),
+                    subtotal: sale.subtotal,
+                    discount: sale.discount,
+                    service_charge: sale.service_charge,
+                    vat: sale.vat,
+                    sscl: sale.sscl,
+                    prices_include_tax: Boolean(tenant?.prices_include_tax),
+                    total: sale.total,
+                    change: sale.change,
+                    customer_balance: sale.customer ? Number(sale.customer.balance || 0) : 0,
+                }}
+            />
         );
     }
 

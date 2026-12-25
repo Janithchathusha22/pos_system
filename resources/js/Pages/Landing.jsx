@@ -240,6 +240,9 @@ export default function Landing() {
                         <a href="#features" className="transition hover:text-brand-600">
                             {t('Features')}
                         </a>
+                        <Link href="/invoices" className="transition hover:text-brand-600">
+                            ✨ {t('Invoice Studio')}
+                        </Link>
                         <a href="#pricing" className="transition hover:text-brand-600">
                             {t('Pricing')}
                         </a>
@@ -310,6 +313,12 @@ export default function Landing() {
                                 className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-amber-400 to-saffron-500 px-8 text-sm font-extrabold text-slate-950 shadow-[0_12px_30px_-8px_rgba(250,188,15,0.65)] transition hover:brightness-105 active:scale-95"
                             >
                                 🚀 {t('Start Free Trial')} — 60s Setup
+                            </Link>
+                            <Link
+                                href="/invoices"
+                                className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-emerald-300/40 bg-emerald-500/20 px-6 text-sm font-bold text-emerald-100 backdrop-blur transition hover:bg-emerald-500/30"
+                            >
+                                ✨ Free Invoice Maker (3 Free)
                             </Link>
                             <Link
                                 href="/login"
@@ -404,6 +413,61 @@ export default function Landing() {
                                 <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{cap.desc}</p>
                             </div>
                         ))}
+                    </div>
+                </div>
+            </section>
+
+            {/* Standalone Invoice Studio Banner (No POS Shop Required) */}
+            <section className="mx-auto max-w-7xl px-4 py-14 lg:px-8">
+                <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#041d3d] via-[#0b3a4a] to-[#0f6a5c] p-8 text-white shadow-xl sm:p-10">
+                    <div className="grid items-center gap-8 lg:grid-cols-12">
+                        <div className="lg:col-span-6">
+                            <span className="inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.14em] text-amber-300 ring-1 ring-amber-300/30">
+                                ✨ Standalone · No POS Shop Needed
+                            </span>
+                            <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">
+                                ALTRIX Invoice Studio for Photographers, Freelancers &amp; Creators
+                            </h2>
+                            <p className="mt-3 text-sm leading-relaxed text-blue-100/85">
+                                Don&apos;t need a full shop counter? Create stunning multi-color invoices with your own <strong>Logo</strong>, <strong>Header Banner</strong>, <strong>Signature</strong> &amp; <strong>Custom Heading</strong>. Start with <strong>3 Free Customized Invoices</strong>!
+                            </p>
+                            <div className="mt-6 flex flex-wrap gap-3">
+                                <Link
+                                    href="/invoices"
+                                    className="inline-flex h-11 items-center rounded-full bg-amber-400 px-6 text-xs font-extrabold text-slate-950 shadow-md hover:brightness-105"
+                                >
+                                    Try Live Preview →
+                                </Link>
+                                <Link
+                                    href="/invoice-studio/register"
+                                    className="inline-flex h-11 items-center rounded-full border border-white/25 bg-white/10 px-6 text-xs font-bold text-white hover:bg-white/20"
+                                >
+                                    Get 3 Free Invoices
+                                </Link>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 lg:col-span-6">
+                            {[
+                                { name: 'Free Starter', price: 'Rs. 0', sub: '3 Invoices Free', highlight: false },
+                                { name: 'Starter 100', price: 'Rs. 500', sub: '100 Invoices / 30 Days', highlight: false },
+                                { name: 'Pro 300', price: 'Rs. 1,000', sub: '300 Invoices / 30 Days', highlight: true },
+                                { name: 'Business 1000', price: 'Rs. 2,500', sub: '1,000 Invoices / 30 Days', highlight: false },
+                            ].map((p) => (
+                                <Link
+                                    key={p.name}
+                                    href="/invoices#invoice-plans"
+                                    className={`rounded-2xl p-4 transition hover:-translate-y-0.5 ${
+                                        p.highlight
+                                            ? 'bg-amber-400 text-slate-950 shadow-lg'
+                                            : 'border border-white/15 bg-white/10 text-white backdrop-blur hover:bg-white/15'
+                                    }`}
+                                >
+                                    <div className="text-xs font-bold opacity-80">{p.name}</div>
+                                    <div className="tabular mt-1 text-2xl font-black">{p.price}</div>
+                                    <div className="mt-0.5 text-[11px] font-semibold opacity-85">{p.sub}</div>
+                                </Link>
+                            ))}
+                        </div>
                     </div>
                 </div>
             </section>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\InvoiceStudioAdminController;
 use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -23,6 +24,10 @@ use App\Http\Controllers\Inventory\ProductController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\SupplierController;
 use App\Http\Controllers\Inventory\SupplierReturnController;
+use App\Http\Controllers\InvoiceStudio\InvoicePlanController;
+use App\Http\Controllers\InvoiceStudio\InvoiceProfileController;
+use App\Http\Controllers\InvoiceStudio\InvoiceStudioAuthController;
+use App\Http\Controllers\InvoiceStudio\InvoiceStudioController;
 use App\Http\Controllers\Ops\KitchenController;
 use App\Http\Controllers\Ops\TableController;
 use App\Http\Controllers\Pharmacy\DoctorController;
@@ -78,15 +83,48 @@ Route::post('/salon/{tenant}/book', [SalonBookingPortalController::class, 'book'
 Route::get('/register', [RegisterShopController::class, 'create'])->name('register');
 Route::post('/register', [RegisterShopController::class, 'store'])->middleware('throttle:10,1');
 
+/* ---------------- Standalone Invoice Studio (Public Entry & Client Share) ---------------- */
+Route::get('/invoices', [InvoiceStudioAuthController::class, 'showcase'])->name('invoices.showcase');
+Route::get('/invoice-studio/register', [InvoiceStudioAuthController::class, 'showRegister'])->name('invoice-studio.register');
+Route::post('/invoice-studio/register', [InvoiceStudioAuthController::class, 'register'])->middleware('throttle:10,1')->name('invoice-studio.register.store');
+Route::get('/i/{token}', [InvoiceStudioController::class, 'publicView'])->name('invoices.public');
+
 Route::match(['get', 'post'], '/logout', [LoginController::class, 'destroy'])->name('logout');
 
 Route::middleware('auth')->group(function () {
     Route::get('/subscription/expired', fn () => Inertia::render('Subscription/Expired'))->name('subscription.expired');
     Route::get('/admin/shops', [SuperAdminController::class, 'index'])->name('admin.shops.index');
     Route::put('/admin/shops/{tenant}', [SuperAdminController::class, 'updateSubscription'])->name('admin.shops.update');
+
+    /* ---------------- Super-Admin: Invoice Studio Controls ---------------- */
+    Route::get('/admin/invoice-studio', [InvoiceStudioAdminController::class, 'index'])->name('admin.invoice-studio.index');
+    Route::post('/admin/invoice-studio/orders/{order}/approve', [InvoiceStudioAdminController::class, 'approveOrder'])->name('admin.invoice-studio.orders.approve');
+    Route::post('/admin/invoice-studio/orders/{order}/reject', [InvoiceStudioAdminController::class, 'rejectOrder'])->name('admin.invoice-studio.orders.reject');
+    Route::put('/admin/invoice-studio/subscriptions/{subscription}', [InvoiceStudioAdminController::class, 'updateSubscription'])->name('admin.invoice-studio.subscriptions.update');
+
+    /* ---------------- Standalone Invoice Studio (Authenticated Workspace) ---------------- */
+    Route::prefix('invoice-studio')->name('invoice-studio.')->group(function () {
+        Route::get('/', [InvoiceStudioController::class, 'index'])->name('index');
+        Route::get('/create', [InvoiceStudioController::class, 'create'])->name('invoices.create');
+        Route::post('/invoices', [InvoiceStudioController::class, 'store'])->name('invoices.store');
+        Route::get('/invoices/{invoice}', [InvoiceStudioController::class, 'show'])->name('invoices.show');
+        Route::get('/invoices/{invoice}/edit', [InvoiceStudioController::class, 'edit'])->name('invoices.edit');
+        Route::put('/invoices/{invoice}', [InvoiceStudioController::class, 'update'])->name('invoices.update');
+        Route::post('/invoices/{invoice}/issue', [InvoiceStudioController::class, 'issueDraft'])->name('invoices.issue');
+        Route::post('/invoices/{invoice}/payment', [InvoiceStudioController::class, 'recordPayment'])->name('invoices.payment');
+        Route::delete('/invoices/{invoice}', [InvoiceStudioController::class, 'destroy'])->name('invoices.destroy');
+
+        Route::get('/branding', [InvoiceProfileController::class, 'edit'])->name('branding.edit');
+        Route::put('/branding', [InvoiceProfileController::class, 'update'])->name('branding.update');
+        Route::post('/branding/image', [InvoiceProfileController::class, 'uploadImage'])->name('branding.image');
+        Route::delete('/branding/image', [InvoiceProfileController::class, 'removeImage'])->name('branding.image.destroy');
+
+        Route::get('/plans', [InvoicePlanController::class, 'index'])->name('plans.index');
+        Route::post('/plans/order', [InvoicePlanController::class, 'storeOrder'])->name('plans.order');
+    });
 });
 
-Route::middleware(['auth', 'subscription'])->group(function () {
+Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
     Route::post('/branch', [PreferenceController::class, 'branch'])->name('branch.switch');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -254,6 +292,8 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::put('/shop', [ShopController::class, 'update'])->name('shop.update')->middleware('role:owner');
         Route::post('/shop/logo', [ShopController::class, 'uploadLogo'])->name('shop.logo')->middleware('role:owner');
         Route::delete('/shop/logo', [ShopController::class, 'removeLogo'])->name('shop.logo.destroy')->middleware('role:owner');
+        Route::post('/shop/invoice-image', [ShopController::class, 'uploadInvoiceImage'])->name('shop.invoice-image')->middleware('role:owner');
+        Route::delete('/shop/invoice-image', [ShopController::class, 'removeInvoiceImage'])->name('shop.invoice-image.destroy')->middleware('role:owner');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');

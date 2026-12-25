@@ -41,6 +41,8 @@ class HandleInertiaRequests extends Middleware
                     'is_manager' => $user->isManager(),
                     'is_owner' => $user->hasRole('owner'),
                     'is_super_admin' => $user->isSuperAdmin(),
+                    'has_shop' => $user->tenant_id !== null,
+                    'has_active_shop' => $user->hasActivePosShop(),
                 ] : null,
             ],
             'tenant' => $tenant?->only([
@@ -50,7 +52,7 @@ class HandleInertiaRequests extends Middleware
                 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings', 'default_locale',
             ]),
             'branch' => $user?->branch?->only(['id', 'name', 'code', 'address']),
-            'branches' => fn () => $user ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],
+            'branches' => fn () => ($user && $user->tenant_id !== null) ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],
             'locale' => $locale,
             'locales' => config('industries.locales'),
             'translations' => fn () => static::translations($locale),

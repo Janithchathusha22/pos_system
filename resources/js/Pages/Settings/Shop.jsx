@@ -5,9 +5,16 @@ import Receipt, { defaultInvoiceHeading } from '../../Components/Receipt';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
 
-const ACCENT_SWATCHES = ['#0f6a5c', '#0f172a', '#4338ca', '#0369a1', '#b45309', '#be123c'];
+const DEFAULT_ACCENT_SWATCHES = ['#0f6a5c', '#0f172a', '#1d4ed8', '#4338ca', '#7c3aed', '#be123c', '#9f1239', '#b45309', '#d97706', '#047857', '#0e7490', '#334155'];
 
-export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqlite' }) {
+export default function ShopSettings({
+    settings,
+    featureLabels,
+    dbDriver = 'sqlite',
+    invoiceTemplates = [],
+    invoiceHeaderStyles = [],
+    invoiceColorPalettes = [],
+}) {
     const { t } = useT();
     const { auth, locales, translations, locale, branch } = usePage().props;
     const [seeding, setSeeding] = useState(false);
@@ -35,12 +42,19 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
             address: savedInv.address ?? (branch?.address ?? ''),
             email: savedInv.email ?? '',
             layout: savedInv.layout ?? (Number(settings.receipt_width) === 58 ? 'thermal_58' : 'thermal_80'),
+            template: savedInv.template ?? 'classic',
+            header_style: savedInv.header_style ?? 'solid',
             accent_color: savedInv.accent_color ?? '#0f6a5c',
+            bank_details: savedInv.bank_details ?? '',
             terms: savedInv.terms ?? '',
             show_logo: savedInv.show_logo ?? true,
+            show_header_image: savedInv.show_header_image ?? true,
+            show_bank_details: savedInv.show_bank_details ?? true,
             show_cashier: savedInv.show_cashier ?? true,
             show_customer: savedInv.show_customer ?? true,
             show_signature: savedInv.show_signature ?? false,
+            header_image_path: savedInv.header_image_path ?? null,
+            signature_image_path: savedInv.signature_image_path ?? null,
         },
         features: settings.features ?? [],
     });
@@ -61,8 +75,31 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
         receipt_width: inv.layout === 'thermal_58' ? 58 : 80,
         receipt_header: data.receipt_header,
         receipt_footer: data.receipt_footer,
-        invoice_settings: inv,
+        invoice_settings: {
+            ...inv,
+            header_image_path: settings.invoice_settings?.header_image_path ?? inv.header_image_path,
+            signature_image_path: settings.invoice_settings?.signature_image_path ?? inv.signature_image_path,
+        },
     }), [settings, data, inv]);
+
+    const swatches = invoiceColorPalettes.length > 0 ? invoiceColorPalettes.map((p) => p.hex) : DEFAULT_ACCENT_SWATCHES;
+    const templatesList = invoiceTemplates.length > 0
+        ? invoiceTemplates
+        : [
+            { key: 'classic', name: 'Classic Pro' },
+            { key: 'modern', name: 'Modern Banner' },
+            { key: 'studio', name: 'Creative Studio' },
+            { key: 'minimal', name: 'Minimal Executive' },
+            { key: 'bold', name: 'Bold Corporate' },
+        ];
+    const headerStylesList = invoiceHeaderStyles.length > 0
+        ? invoiceHeaderStyles
+        : [
+            { key: 'solid', name: 'Solid Color' },
+            { key: 'soft', name: 'Soft Tint' },
+            { key: 'dark', name: 'Midnight Dark' },
+            { key: 'minimal', name: 'Clean White' },
+        ];
 
     const sampleSale = useMemo(() => ({
         invoice_no: 'INV-2612-0042',
@@ -156,18 +193,23 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                             </Button>
                         }
                     >
-                        <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-paper/50 p-3.5">
-                            {settings.logo_path ? (
-                                <img src={settings.logo_path} alt={settings.name} className="h-14 w-auto rounded-lg border border-line bg-white object-contain p-1" />
-                            ) : (
-                                <div className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-line bg-white text-xs text-ink-soft">
-                                    Logo
+                        <div className="mb-5 grid gap-3 sm:grid-cols-3">
+                            {/* Logo Upload */}
+                            <div className="rounded-2xl border border-line bg-paper/50 p-3.5">
+                                <div className="mb-2 flex items-center gap-3">
+                                    {settings.logo_path ? (
+                                        <img src={settings.logo_path} alt={settings.name} className="h-12 w-12 rounded-lg border border-line bg-white object-contain p-1" />
+                                    ) : (
+                                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-dashed border-line bg-white text-[10px] font-bold text-ink-soft">
+                                            LOGO
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-bold text-ink">{t('Shop Logo')}</div>
+                                        <div className="text-[10.5px] text-ink-soft">{t('PNG / JPG · Max 2MB')}</div>
+                                    </div>
                                 </div>
-                            )}
-                            <div className="flex-1">
-                                <div className="text-xs font-bold text-ink">{t('Thermal Receipt Shop Logo (PNG / JPG)')}</div>
-                                <div className="text-[11px] text-ink-soft">{t('Printed at the top of Thermal Slips and A4 Business Invoices.')}</div>
-                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <input
                                         type="file"
                                         accept="image/png,image/jpeg,image/webp"
@@ -177,15 +219,81 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                                             if (!file) return;
                                             router.post('/settings/shop/logo', { logo: file }, { forceFormData: true, preserveScroll: true });
                                         }}
-                                        className="text-xs text-ink-soft"
+                                        className="w-full text-[11px] text-ink-soft"
                                     />
                                     {settings.logo_path && isOwner && (
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            onClick={() => router.delete('/settings/shop/logo', { preserveScroll: true })}
-                                        >
-                                            {t('Remove Logo')}
+                                        <Button size="sm" variant="ghost" onClick={() => router.delete('/settings/shop/logo', { preserveScroll: true })}>
+                                            {t('Remove')}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Header Banner Image Upload */}
+                            <div className="rounded-2xl border border-line bg-paper/50 p-3.5">
+                                <div className="mb-2 flex items-center gap-3">
+                                    {settings.invoice_settings?.header_image_path ? (
+                                        <img src={settings.invoice_settings.header_image_path} alt="Header Banner" className="h-12 w-16 rounded-lg border border-line bg-white object-cover" />
+                                    ) : (
+                                        <div className="grid h-12 w-16 shrink-0 place-items-center rounded-xl border border-dashed border-line bg-white text-[10px] font-bold text-ink-soft">
+                                            BANNER
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-bold text-ink">{t('Header Banner Image')}</div>
+                                        <div className="text-[10.5px] text-ink-soft">{t('Shown on A4 invoices')}</div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        disabled={!isOwner}
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            router.post('/settings/shop/invoice-image', { type: 'header', image: file }, { forceFormData: true, preserveScroll: true });
+                                        }}
+                                        className="w-full text-[11px] text-ink-soft"
+                                    />
+                                    {settings.invoice_settings?.header_image_path && isOwner && (
+                                        <Button size="sm" variant="ghost" onClick={() => router.delete('/settings/shop/invoice-image', { data: { type: 'header' }, preserveScroll: true })}>
+                                            {t('Remove')}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Signature / Stamp Upload */}
+                            <div className="rounded-2xl border border-line bg-paper/50 p-3.5">
+                                <div className="mb-2 flex items-center gap-3">
+                                    {settings.invoice_settings?.signature_image_path ? (
+                                        <img src={settings.invoice_settings.signature_image_path} alt="Signature" className="h-12 w-16 rounded-lg border border-line bg-white object-contain p-1" />
+                                    ) : (
+                                        <div className="grid h-12 w-16 shrink-0 place-items-center rounded-xl border border-dashed border-line bg-white text-[10px] font-bold text-ink-soft">
+                                            SIGN
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-bold text-ink">{t('Signature / Stamp PNG')}</div>
+                                        <div className="text-[10.5px] text-ink-soft">{t('Shown above signature line')}</div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        disabled={!isOwner}
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            router.post('/settings/shop/invoice-image', { type: 'signature', image: file }, { forceFormData: true, preserveScroll: true });
+                                        }}
+                                        className="w-full text-[11px] text-ink-soft"
+                                    />
+                                    {settings.invoice_settings?.signature_image_path && isOwner && (
+                                        <Button size="sm" variant="ghost" onClick={() => router.delete('/settings/shop/invoice-image', { data: { type: 'signature' }, preserveScroll: true })}>
+                                            {t('Remove')}
                                         </Button>
                                     )}
                                 </div>
@@ -213,18 +321,43 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                                         </Select>
                                     </Field>
 
-                                    <Field label={t('Brand Accent Color')}>
-                                        <div className="flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3">
-                                            {ACCENT_SWATCHES.map((hex) => (
+                                    <Field label={t('A4 Template Design')} error={errors['invoice_settings.template']}>
+                                        <Select value={inv.template} onChange={(e) => setInv({ template: e.target.value })}>
+                                            {templatesList.map((tpl) => (
+                                                <option key={tpl.key} value={tpl.key}>{tpl.name}</option>
+                                            ))}
+                                        </Select>
+                                    </Field>
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Field label={t('Header Style')} error={errors['invoice_settings.header_style']}>
+                                        <Select value={inv.header_style} onChange={(e) => setInv({ header_style: e.target.value })}>
+                                            {headerStylesList.map((hs) => (
+                                                <option key={hs.key} value={hs.key}>{hs.name}</option>
+                                            ))}
+                                        </Select>
+                                    </Field>
+
+                                    <Field label={t('Brand Accent Color (Any Color)')}>
+                                        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-white px-2.5 py-1.5">
+                                            {swatches.map((hex) => (
                                                 <button
                                                     key={hex}
                                                     type="button"
                                                     onClick={() => setInv({ accent_color: hex })}
-                                                    className={`size-6 rounded-full border-2 transition ${inv.accent_color === hex ? 'scale-110 border-ink ring-2 ring-brand-500/30' : 'border-white'}`}
+                                                    className={`size-5 rounded-full border-2 transition ${inv.accent_color === hex ? 'scale-110 border-ink ring-2 ring-brand-500/30' : 'border-white'}`}
                                                     style={{ backgroundColor: hex }}
                                                     title={hex}
                                                 />
                                             ))}
+                                            <input
+                                                type="color"
+                                                value={inv.accent_color || '#0f6a5c'}
+                                                onChange={(e) => setInv({ accent_color: e.target.value })}
+                                                title={t('Custom Color Picker')}
+                                                className="h-6 w-8 cursor-pointer rounded border border-line bg-white p-0.5"
+                                            />
                                         </div>
                                     </Field>
                                 </div>
@@ -278,6 +411,16 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                                     />
                                 </Field>
 
+                                <Field label={t('Bank / Payment Details (optional)')} error={errors['invoice_settings.bank_details']}>
+                                    <textarea
+                                        rows={2}
+                                        value={inv.bank_details}
+                                        onChange={(e) => setInv({ bank_details: e.target.value })}
+                                        placeholder="e.g. Commercial Bank · Acc: 8001234567 · Branch: Colombo 03"
+                                        className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                                    />
+                                </Field>
+
                                 <Field label={t('Terms & Conditions')} error={errors['invoice_settings.terms']}>
                                     <textarea
                                         rows={2}
@@ -288,8 +431,10 @@ export default function ShopSettings({ settings, featureLabels, dbDriver = 'sqli
                                     />
                                 </Field>
 
-                                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-line bg-paper/40 p-3 sm:grid-cols-4">
+                                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-line bg-paper/40 p-3 sm:grid-cols-3">
                                     <Checkbox label={t('Show Logo')} checked={inv.show_logo} onChange={(e) => setInv({ show_logo: e.target.checked })} />
+                                    <Checkbox label={t('Show Banner')} checked={inv.show_header_image} onChange={(e) => setInv({ show_header_image: e.target.checked })} />
+                                    <Checkbox label={t('Show Bank Details')} checked={inv.show_bank_details} onChange={(e) => setInv({ show_bank_details: e.target.checked })} />
                                     <Checkbox label={t('Show Cashier')} checked={inv.show_cashier} onChange={(e) => setInv({ show_cashier: e.target.checked })} />
                                     <Checkbox label={t('Show Customer')} checked={inv.show_customer} onChange={(e) => setInv({ show_customer: e.target.checked })} />
                                     <Checkbox label={t('Signature Lines')} checked={inv.show_signature} onChange={(e) => setInv({ show_signature: e.target.checked })} />

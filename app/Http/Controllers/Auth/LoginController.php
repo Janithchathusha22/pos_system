@@ -70,11 +70,16 @@ class LoginController extends Controller
         $request->session()->forget('url.intended');
         $request->session()->regenerate();
 
+        $loggedUser = Auth::user();
+        $target = ($loggedUser && $loggedUser->tenant_id === null && ! $loggedUser->isSuperAdmin())
+            ? route('invoice-studio.index')
+            : route('dashboard');
+
         if ($request->header('X-Inertia')) {
-            return Inertia::location(route('dashboard'));
+            return Inertia::location($target);
         }
 
-        return redirect()->route('dashboard');
+        return redirect()->to($target);
     }
 
     public function destroy(Request $request): SymfonyResponse

@@ -28,6 +28,9 @@ class ShopController extends Controller
             'featureLabels' => config('industries.features'),
             'industries' => array_keys(config('industries.presets')),
             'dbDriver' => config('database.default'),
+            'invoiceTemplates' => array_values(config('invoice_plans.templates', [])),
+            'invoiceHeaderStyles' => array_values(config('invoice_plans.header_styles', [])),
+            'invoiceColorPalettes' => config('invoice_plans.color_palettes', []),
         ]);
     }
 
@@ -56,9 +59,15 @@ class ShopController extends Controller
             'invoice_settings.address' => ['nullable', 'string', 'max:240'],
             'invoice_settings.email' => ['nullable', 'string', 'max:120'],
             'invoice_settings.layout' => ['nullable', Rule::in(['thermal_80', 'thermal_58', 'a4'])],
+            'invoice_settings.template' => ['nullable', Rule::in(['classic', 'modern', 'studio', 'minimal', 'bold'])],
+            'invoice_settings.header_style' => ['nullable', Rule::in(['solid', 'soft', 'dark', 'minimal'])],
             'invoice_settings.accent_color' => ['nullable', 'string', 'max:20'],
+            'invoice_settings.secondary_color' => ['nullable', 'string', 'max:20'],
+            'invoice_settings.bank_details' => ['nullable', 'string', 'max:500'],
             'invoice_settings.terms' => ['nullable', 'string', 'max:500'],
             'invoice_settings.show_logo' => ['nullable', 'boolean'],
+            'invoice_settings.show_header_image' => ['nullable', 'boolean'],
+            'invoice_settings.show_bank_details' => ['nullable', 'boolean'],
             'invoice_settings.show_cashier' => ['nullable', 'boolean'],
             'invoice_settings.show_customer' => ['nullable', 'boolean'],
             'invoice_settings.show_signature' => ['nullable', 'boolean'],
@@ -66,13 +75,24 @@ class ShopController extends Controller
             'features.*' => [Rule::in(array_keys(config('industries.features')))],
         ]);
 
+        $tenant = $request->user()->tenant;
+        $existingInv = $tenant->invoice_settings ?? [];
+        if (isset($data['invoice_settings']) && is_array($data['invoice_settings'])) {
+            // Preserve uploaded image paths so saving text settings never wipes them.
+            foreach (['header_image_path', 'signature_image_path'] as $imgKey) {
+                if (! empty($existingInv[$imgKey])) {
+                    $data['invoice_settings'][$imgKey] = $existingInv[$imgKey];
+                }
+            }
+        }
+
         if (($data['invoice_settings']['layout'] ?? null) === 'thermal_58') {
             $data['receipt_width'] = 58;
         } elseif (($data['invoice_settings']['layout'] ?? null) === 'thermal_80') {
             $data['receipt_width'] = 80;
         }
 
-        $request->user()->tenant->update($data);
+        $tenant->update($data);
 
         AuditLogger::record(
             'shop.settings_updated',
@@ -134,6 +154,64 @@ class ShopController extends Controller
         $tenant->update(['logo_path' => null]);
 
         return back()->with('success', __('Shop logo removed.'));
+    }
+
+    public function uploadInvoiceImage(Request $request): RedirectResponse
+    {
+        $this->ensureInvoiceSettingsColumn();
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(['header', 'signature'])],
+            'image' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+
+        $tenant = $request->user()->tenant;
+        $inv = $tenant->invoice_settings ?? [];
+        $key = $validated['type'].'_image_path';
+        $dir = public_path('uploads/invoices');
+        File::ensureDirectoryExists($dir);
+
+        if (! empty($inv[$key]) && str_starts_with((string) $inv[$key], '/uploads/invoices/')) {
+            $oldPath = public_path(ltrim((string) $inv[$key], '/'));
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        $file = $request->file('image');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = 'shop-'.$tenant->id.'-'.$validated['type'].'-'.Str::random(8).'.'.$ext;
+        $file->move($dir, $filename);
+
+        $inv[$key] = '/uploads/invoices/'.$filename;
+        $tenant->update(['invoice_settings' => $inv]);
+
+        return back()->with('success', __('Invoice image updated.'));
+    }
+
+    public function removeInvoiceImage(Request $request): RedirectResponse
+    {
+        $this->ensureInvoiceSettingsColumn();
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(['header', 'signature'])],
+        ]);
+
+        $tenant = $request->user()->tenant;
+        $inv = $tenant->invoice_settings ?? [];
+        $key = $validated['type'].'_image_path';
+
+        if (! empty($inv[$key]) && str_starts_with((string) $inv[$key], '/uploads/invoices/')) {
+            $oldPath = public_path(ltrim((string) $inv[$key], '/'));
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        unset($inv[$key]);
+        $tenant->update(['invoice_settings' => $inv]);
+
+        return back()->with('success', __('Invoice image removed.'));
     }
 
     private function ensureInvoiceSettingsColumn(): void

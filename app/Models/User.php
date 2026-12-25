@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
@@ -63,5 +65,44 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return (bool) ($this->is_super_admin ?? false);
+    }
+
+    public function hasActivePosShop(): bool
+    {
+        return $this->tenant_id !== null
+            && $this->tenant !== null
+            && $this->tenant->isSubscriptionActive();
+    }
+
+    /**
+     * @return HasOne<InvoiceProfile, $this>
+     */
+    public function invoiceProfile(): HasOne
+    {
+        return $this->hasOne(InvoiceProfile::class);
+    }
+
+    /**
+     * @return HasOne<InvoiceSubscription, $this>
+     */
+    public function invoiceSubscription(): HasOne
+    {
+        return $this->hasOne(InvoiceSubscription::class);
+    }
+
+    /**
+     * @return HasMany<InvoicePlanOrder, $this>
+     */
+    public function invoicePlanOrders(): HasMany
+    {
+        return $this->hasMany(InvoicePlanOrder::class);
+    }
+
+    /**
+     * @return HasMany<StandaloneInvoice, $this>
+     */
+    public function standaloneInvoices(): HasMany
+    {
+        return $this->hasMany(StandaloneInvoice::class);
     }
 }
