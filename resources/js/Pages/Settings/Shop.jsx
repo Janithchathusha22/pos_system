@@ -188,9 +188,14 @@ export default function ShopSettings({
                     <Card
                         title={t('Invoice & Receipt Designer (Custom Heading & Layout)')}
                         actions={
-                            <Button type="button" size="sm" variant="secondary" onClick={() => window.print()}>
-                                🖨 {t('Test Print Sample')}
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="button" size="sm" variant="primary" href="/settings/invoice-customizer">
+                                    ✨ {t('Open Full Invoice Customizer')} →
+                                </Button>
+                                <Button type="button" size="sm" variant="secondary" onClick={() => window.print()}>
+                                    🖨 {t('Test Print Sample')}
+                                </Button>
+                            </div>
                         }
                     >
                         <div className="mb-5 grid gap-3 sm:grid-cols-3">

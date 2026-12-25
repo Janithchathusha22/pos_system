@@ -288,6 +288,8 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
 
     /* ---------------- Tenant settings ---------------- */
     Route::prefix('settings')->name('settings.')->middleware('role:owner|manager')->group(function () {
+        Route::get('/invoice-customizer', [ShopController::class, 'invoiceCustomizer'])->name('invoice-customizer.edit');
+        Route::put('/invoice-customizer', [ShopController::class, 'updateInvoiceCustomizer'])->name('invoice-customizer.update')->middleware('role:owner');
         Route::get('/shop', [ShopController::class, 'edit'])->name('shop.edit');
         Route::put('/shop', [ShopController::class, 'update'])->name('shop.update')->middleware('role:owner');
         Route::post('/shop/logo', [ShopController::class, 'uploadLogo'])->name('shop.logo')->middleware('role:owner');

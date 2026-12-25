@@ -169,6 +169,7 @@ function navigation(t, features, isManager, isOwner) {
             isManager && { label: t('Supplier Payables'), href: '/reports/supplier-payables', match: '/reports/supplier-payables', icon: 'chart' },
 
             isManager && { section: t('Settings') },
+            isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
@@ -205,6 +206,7 @@ function navigation(t, features, isManager, isOwner) {
             isManager && { label: t('Supplier Payables'), href: '/reports/supplier-payables', match: '/reports/supplier-payables', icon: 'chart' },
 
             isManager && { section: t('Settings') },
+            isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
@@ -238,6 +240,7 @@ function navigation(t, features, isManager, isOwner) {
         isManager && { label: t('Expenses & Cashbook'), href: '/finance/expenses', match: '/finance/expenses', icon: 'sales' },
         isManager && { label: t('Profit Margin'), href: '/reports/profit-margin', match: '/reports/profit-margin', icon: 'chart' },
         isManager && { section: t('Settings') },
+        isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
         isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
         isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
         isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
@@ -374,15 +377,6 @@ export default function AppLayout({ children, fullBleed = false }) {
                 </nav>
 
                 <div className="space-y-1.5 border-t border-line/70 p-3">
-                    {auth?.user?.is_manager && (
-                        <Link
-                            href="/invoice-studio"
-                            className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
-                        >
-                            <span>✨</span>
-                            <span>{t('Invoice Studio')}</span>
-                        </Link>
-                    )}
                     {(auth?.user?.is_super_admin || auth?.user?.is_owner) && (
                         <Link
                             href="/admin/shops"

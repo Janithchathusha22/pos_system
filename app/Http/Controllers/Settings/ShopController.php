@@ -19,6 +19,85 @@ use Inertia\Response;
  */
 class ShopController extends Controller
 {
+    public function invoiceCustomizer(Request $request): Response
+    {
+        $this->ensureInvoiceSettingsColumn();
+
+        return Inertia::render('Settings/InvoiceCustomizer', [
+            'settings' => $request->user()->tenant,
+            'invoiceTemplates' => array_values(config('invoice_plans.templates', [])),
+            'invoiceHeaderStyles' => array_values(config('invoice_plans.header_styles', [])),
+            'invoiceColorPalettes' => config('invoice_plans.color_palettes', []),
+        ]);
+    }
+
+    public function updateInvoiceCustomizer(Request $request): RedirectResponse
+    {
+        $this->ensureInvoiceSettingsColumn();
+
+        $data = $request->validate([
+            'receipt_width' => ['nullable', Rule::in([58, 80])],
+            'receipt_header' => ['nullable', 'array'],
+            'receipt_header.*' => ['nullable', 'string', 'max:300'],
+            'receipt_footer' => ['nullable', 'array'],
+            'receipt_footer.*' => ['nullable', 'string', 'max:300'],
+            'invoice_settings' => ['required', 'array'],
+            'invoice_settings.heading' => ['nullable', 'string', 'max:120'],
+            'invoice_settings.subheading' => ['nullable', 'string', 'max:180'],
+            'invoice_settings.address' => ['nullable', 'string', 'max:240'],
+            'invoice_settings.email' => ['nullable', 'string', 'max:120'],
+            'invoice_settings.layout' => ['nullable', Rule::in(['thermal_80', 'thermal_58', 'a4'])],
+            'invoice_settings.template' => ['nullable', Rule::in(['classic', 'modern', 'studio', 'minimal', 'bold'])],
+            'invoice_settings.header_style' => ['nullable', Rule::in(['solid', 'soft', 'dark', 'minimal'])],
+            'invoice_settings.accent_color' => ['nullable', 'string', 'max:20'],
+            'invoice_settings.secondary_color' => ['nullable', 'string', 'max:20'],
+            'invoice_settings.bank_details' => ['nullable', 'string', 'max:500'],
+            'invoice_settings.terms' => ['nullable', 'string', 'max:500'],
+            'invoice_settings.show_logo' => ['nullable', 'boolean'],
+            'invoice_settings.show_header_image' => ['nullable', 'boolean'],
+            'invoice_settings.show_bank_details' => ['nullable', 'boolean'],
+            'invoice_settings.show_cashier' => ['nullable', 'boolean'],
+            'invoice_settings.show_customer' => ['nullable', 'boolean'],
+            'invoice_settings.show_signature' => ['nullable', 'boolean'],
+        ]);
+
+        $tenant = $request->user()->tenant;
+        $existingInv = $tenant->invoice_settings ?? [];
+
+        foreach (['header_image_path', 'signature_image_path'] as $imgKey) {
+            if (! empty($existingInv[$imgKey])) {
+                $data['invoice_settings'][$imgKey] = $existingInv[$imgKey];
+            }
+        }
+
+        if (($data['invoice_settings']['layout'] ?? null) === 'thermal_58') {
+            $data['receipt_width'] = 58;
+        } elseif (($data['invoice_settings']['layout'] ?? null) === 'thermal_80') {
+            $data['receipt_width'] = 80;
+        } elseif (empty($data['receipt_width'])) {
+            $data['receipt_width'] = $tenant->receipt_width;
+        }
+
+        $tenant->update($data);
+
+        AuditLogger::record(
+            'shop.invoice_customized',
+            "Customized invoice design (layout: {$data['invoice_settings']['layout']}, template: ".($data['invoice_settings']['template'] ?? 'classic').')',
+            [
+                'layout' => $data['invoice_settings']['layout'] ?? null,
+                'template' => $data['invoice_settings']['template'] ?? null,
+                'header_style' => $data['invoice_settings']['header_style'] ?? null,
+                'accent_color' => $data['invoice_settings']['accent_color'] ?? null,
+            ],
+            'info',
+            'tenant',
+            $request->user()->tenant_id,
+            $request->user(),
+        );
+
+        return back()->with('success', __('Invoice design saved!'));
+    }
+
     public function edit(Request $request): Response
     {
         $this->ensureInvoiceSettingsColumn();
