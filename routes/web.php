@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\BankAccountController;
+use App\Http\Controllers\Admin\InvoiceDesignController;
 use App\Http\Controllers\Admin\InvoiceStudioAdminController;
 use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Admin\SuperAdminUserController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Inventory\ReorderController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\SupplierController;
 use App\Http\Controllers\Inventory\SupplierReturnController;
+use App\Http\Controllers\InvoiceStudio\InvoiceDesignStoreController;
 use App\Http\Controllers\InvoiceStudio\InvoicePlanController;
 use App\Http\Controllers\InvoiceStudio\InvoiceProfileController;
 use App\Http\Controllers\InvoiceStudio\InvoiceStudioAuthController;
@@ -129,10 +131,26 @@ Route::middleware('auth')->group(function () {
         Route::put('/bank-account', [BankAccountController::class, 'update'])->name('bank-account.update');
         Route::post('/bank-account/publish', [BankAccountController::class, 'publish'])->name('bank-account.publish');
 
+        Route::get('/invoice-designs', [InvoiceDesignController::class, 'index'])->name('invoice-designs.index');
+        Route::get('/invoice-designs/create', [InvoiceDesignController::class, 'create'])->name('invoice-designs.create');
+        Route::post('/invoice-designs', [InvoiceDesignController::class, 'store'])->name('invoice-designs.store');
+        Route::get('/invoice-designs/{design}/edit', [InvoiceDesignController::class, 'edit'])->name('invoice-designs.edit');
+        Route::post('/invoice-designs/{design}', [InvoiceDesignController::class, 'update'])->name('invoice-designs.update');
+        Route::post('/design-orders/{order}/approve', [InvoiceDesignController::class, 'approveOrder'])->name('design-orders.approve');
+        Route::post('/design-orders/{order}/reject', [InvoiceDesignController::class, 'rejectOrder'])->name('design-orders.reject');
+        Route::get('/design-orders/{order}/slip', [InvoiceDesignController::class, 'slip'])->name('design-orders.slip');
+
         Route::get('/invoice-studio', [InvoiceStudioAdminController::class, 'index'])->name('invoice-studio.index');
         Route::post('/invoice-studio/orders/{order}/approve', [InvoiceStudioAdminController::class, 'approveOrder'])->name('invoice-studio.orders.approve');
         Route::post('/invoice-studio/orders/{order}/reject', [InvoiceStudioAdminController::class, 'rejectOrder'])->name('invoice-studio.orders.reject');
         Route::put('/invoice-studio/subscriptions/{subscription}', [InvoiceStudioAdminController::class, 'updateSubscription'])->name('invoice-studio.subscriptions.update');
+    });
+
+    /* ---------------- Invoice designs: shops and Invoice Studio users ---------------- */
+    Route::prefix('invoice-designs')->name('invoice-designs.')->middleware(['subscription', 'modules'])->group(function () {
+        Route::get('/', [InvoiceDesignStoreController::class, 'index'])->name('index');
+        Route::post('/{design}/order', [InvoiceDesignStoreController::class, 'order'])->name('order')->middleware('throttle:20,1');
+        Route::post('/{design}/use', [InvoiceDesignStoreController::class, 'use'])->name('use');
     });
 
     /* ---------------- Standalone Invoice Studio (Authenticated Workspace) ---------------- */

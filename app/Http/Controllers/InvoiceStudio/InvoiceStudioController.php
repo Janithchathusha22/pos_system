@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\InvoiceProfile;
 use App\Models\StandaloneInvoice;
 use App\Models\User;
+use App\Services\InvoiceStudio\InvoiceDesignCatalog;
 use App\Services\InvoiceStudio\InvoiceQuotaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Response;
 
 class InvoiceStudioController extends Controller
 {
-    public function __construct(private readonly InvoiceQuotaService $quota) {}
+    public function __construct(private readonly InvoiceQuotaService $quota, private readonly InvoiceDesignCatalog $designs) {}
 
     public function index(Request $request): Response
     {
@@ -107,7 +108,7 @@ class InvoiceStudioController extends Controller
             'profile' => $profile,
             'quota' => $quotaSummary,
             'professions' => array_values($professions),
-            'templates' => array_values(config('invoice_plans.templates', [])),
+            'templates' => $this->designs->templatesFor($user),
             'headerStyles' => array_values(config('invoice_plans.header_styles', [])),
             'colorPalettes' => config('invoice_plans.color_palettes', []),
             'initialInvoice' => [
@@ -183,6 +184,7 @@ class InvoiceStudioController extends Controller
             $snapshot['template'] = $data['template'];
             $snapshot['primary_color'] = $data['primary_color'];
             $snapshot['header_style'] = $data['header_style'];
+            $snapshot['design'] = $this->designs->resolve($data['template'], $user);
 
             $invoice = StandaloneInvoice::create([
                 'user_id' => $user->id,
@@ -246,7 +248,7 @@ class InvoiceStudioController extends Controller
             'profile' => $profile,
             'quota' => $this->quota->summary($user),
             'professions' => array_values(config('invoice_plans.professions', [])),
-            'templates' => array_values(config('invoice_plans.templates', [])),
+            'templates' => $this->designs->templatesFor($user),
             'headerStyles' => array_values(config('invoice_plans.header_styles', [])),
             'colorPalettes' => config('invoice_plans.color_palettes', []),
             'initialInvoice' => [
@@ -289,7 +291,7 @@ class InvoiceStudioController extends Controller
         $this->authorizeOwner($user, $invoice);
 
         ['profile' => $profile] = $this->quota->ensureProfileAndSubscription($user);
-        $data = $this->validateInvoicePayload($request);
+        $data = $this->validateInvoicePayload($request, $invoice);
         $wasDraft = $invoice->status === 'draft';
         $shouldIssue = $wasDraft && (($data['action'] ?? 'draft') === 'issue');
 
@@ -309,6 +311,7 @@ class InvoiceStudioController extends Controller
             }
 
             $snapshot = $invoice->branding_snapshot ?? $profile->toBrandingSnapshot();
+            $snapshot['design'] = $this->designFor($invoice, $data['template'], $user);
             $snapshot['heading'] = $data['heading'];
             $snapshot['template'] = $data['template'];
             $snapshot['primary_color'] = $data['primary_color'];
@@ -321,6 +324,7 @@ class InvoiceStudioController extends Controller
                     'template' => $data['template'],
                     'primary_color' => $data['primary_color'],
                     'header_style' => $data['header_style'],
+                    'design' => $snapshot['design'],
                 ]);
             }
 
@@ -403,6 +407,7 @@ class InvoiceStudioController extends Controller
                 'template' => $invoice->template,
                 'primary_color' => $invoice->primary_color,
                 'header_style' => $invoice->header_style,
+                'design' => $this->designFor($invoice, $invoice->template, $user),
             ]);
 
             $invoice->update([
@@ -470,6 +475,20 @@ class InvoiceStudioController extends Controller
         ]);
     }
 
+    /**
+     * An issued invoice keeps the design it was issued with, even if the design is changed later.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function designFor(StandaloneInvoice $invoice, string $template, User $user): ?array
+    {
+        $saved = $invoice->template === $template ? ($invoice->branding_snapshot['design'] ?? null) : null;
+
+        return $invoice->status === 'draft'
+            ? ($this->designs->resolve($template, $user) ?? $saved)
+            : ($saved ?? $this->designs->resolve($template, $user));
+    }
+
     private function authorizeOwner(User $user, StandaloneInvoice $invoice): void
     {
         abort_unless($invoice->user_id === $user->id || $user->isSuperAdmin(), 403);
@@ -478,7 +497,7 @@ class InvoiceStudioController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateInvoicePayload(Request $request): array
+    private function validateInvoicePayload(Request $request, ?StandaloneInvoice $invoice = null): array
     {
         return $request->validate([
             'action' => ['nullable', Rule::in(['draft', 'issue'])],
@@ -495,7 +514,7 @@ class InvoiceStudioController extends Controller
             'client_email' => ['nullable', 'email', 'max:120'],
             'client_address' => ['nullable', 'string', 'max:500'],
             'heading' => ['required', 'string', 'max:120'],
-            'template' => ['required', Rule::in(array_keys(config('invoice_plans.templates', ['modern' => []])))],
+            'template' => ['required', $this->designs->templateRule($request->user(), $invoice?->template)],
             'primary_color' => ['required', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'header_style' => ['required', Rule::in(array_keys(config('invoice_plans.header_styles', ['solid' => []])))],
             'discount_type' => ['required', Rule::in(['fixed', 'percent'])],

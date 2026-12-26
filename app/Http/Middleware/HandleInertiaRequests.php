@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Models\Branch;
 use App\Models\TenantNotice;
+use App\Models\User;
+use App\Services\InvoiceStudio\InvoiceDesignCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
@@ -51,7 +53,7 @@ class HandleInertiaRequests extends Middleware
                 'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
                 'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number',
                 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings', 'default_locale',
-            ]), 'features' => $tenant->effectiveFeatures()] : null,
+            ]), 'features' => $tenant->effectiveFeatures(), 'invoice_settings' => $this->invoiceSettings($user)] : null,
             'blockedPaths' => $tenant?->blockedPaths() ?? [],
             'subscriptionDaysLeft' => $tenant?->subscriptionDaysLeft(),
             'notices' => fn () => $tenant
@@ -67,6 +69,19 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
         ];
+    }
+
+    /**
+     * Invoice settings plus the bought or private design they use, ready to print.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function invoiceSettings(User $user): ?array
+    {
+        $settings = $user->tenant->invoice_settings;
+        $design = app(InvoiceDesignCatalog::class)->resolve($settings['template'] ?? null, $user);
+
+        return $design === null ? $settings : [...$settings, 'design' => $design];
     }
 
     /**
