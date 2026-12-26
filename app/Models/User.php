@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['tenant_id', 'branch_id', 'name', 'email', 'locale', 'password', 'pin', 'is_active', 'is_super_admin'])]
+#[Fillable(['tenant_id', 'branch_id', 'name', 'email', 'locale', 'password', 'pin', 'is_active', 'is_super_admin', 'phone'])]
 #[Hidden(['password', 'remember_token', 'pin'])]
 class User extends Authenticatable
 {

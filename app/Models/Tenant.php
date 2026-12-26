@@ -13,11 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'features', 'default_locale', 'currency', 'vat_rate', 'sscl_rate',
     'service_charge_rate', 'prices_include_tax', 'receipt_header', 'receipt_footer',
     'phone', 'vat_number', 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings',
+    'blocked_features', 'monthly_fee', 'subscription_starts_at',
 ])]
 class Tenant extends Model
 {
     /** @use HasFactory<TenantFactory> */
     use HasFactory;
+
+    /** Sign-ups the super admin has not approved. */
+    public const NOT_APPROVED = ['pending', 'rejected'];
 
     /**
      * @return array<string, string>
@@ -35,13 +39,21 @@ class Tenant extends Model
             'prices_include_tax' => 'boolean',
             'receipt_width' => 'integer',
             'subscription_expires_at' => 'date',
+            'subscription_starts_at' => 'date',
+            'blocked_features' => 'array',
+            'monthly_fee' => 'decimal:2',
         ];
+    }
+
+    public function isNotApproved(): bool
+    {
+        return in_array($this->subscription_status, self::NOT_APPROVED, true);
     }
 
     public function isSubscriptionActive(): bool
     {
         $status = $this->subscription_status ?? 'active';
-        if ($status === 'suspended') {
+        if ($status === 'suspended' || $this->isNotApproved()) {
             return false;
         }
         if ($this->subscription_expires_at !== null && $this->subscription_expires_at->lt(today())) {
@@ -53,7 +65,41 @@ class Tenant extends Model
 
     public function hasFeature(string $feature): bool
     {
-        return in_array($feature, $this->features ?? [], true);
+        return in_array($feature, $this->effectiveFeatures(), true);
+    }
+
+    /**
+     * Features turned on for the shop, without those the super admin blocked.
+     *
+     * @return list<string>
+     */
+    public function effectiveFeatures(): array
+    {
+        return array_values(array_diff($this->features ?? [], $this->blocked_features ?? []));
+    }
+
+    /**
+     * URL prefixes of general modules the super admin blocked.
+     *
+     * @return list<string>
+     */
+    public function blockedPaths(): array
+    {
+        return collect(config('industries.modules', []))
+            ->only($this->blocked_features ?? [])
+            ->flatMap(fn (array $module) => $module['paths'])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Whole days until the end date (0 = ends today, negative = ended), or null when unlimited.
+     */
+    public function subscriptionDaysLeft(): ?int
+    {
+        return $this->subscription_expires_at === null
+            ? null
+            : (int) today()->diffInDays($this->subscription_expires_at, false);
     }
 
     /**
