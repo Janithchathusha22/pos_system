@@ -40,12 +40,12 @@ class DashboardController extends Controller
         $isOwner = $user->hasRole('owner');
         $completed = fn () => Sale::where('branch_id', $branchId)->where('status', 'completed');
 
-        $today = $completed()->whereDate('created_at', today());
-        $todayIds = (clone $today)->select('id');
+        $todaySales = $completed()->whereDate('created_at', today());
+        $todayIds = (clone $todaySales)->select('id');
 
-        $revenue = (float) (clone $today)->sum('total');
+        $revenue = (float) (clone $todaySales)->sum('total');
         $cost = (float) SaleItem::whereIn('sale_id', $todayIds)->selectRaw('sum(cost_price * quantity) as cost')->value('cost');
-        $grossProfit = round($revenue - (float) (clone $today)->sum('vat') - (float) (clone $today)->sum('sscl') - $cost, 2);
+        $grossProfit = round($revenue - (float) (clone $todaySales)->sum('vat') - (float) (clone $todaySales)->sum('sscl') - $cost, 2);
         $todayExpenses = Schema::hasTable('expenses')
             ? round((float) Expense::where('branch_id', $branchId)->whereDate('expense_date', today())->sum('amount'), 2)
             : 0.0;
@@ -337,11 +337,11 @@ class DashboardController extends Controller
             'productCount' => Product::where('is_active', true)->count(),
             'stats' => [
                 'revenue' => round($revenue, 2),
-                'sales_count' => (clone $today)->count(),
+                'sales_count' => (clone $todaySales)->count(),
                 'gross_profit' => $isOwner ? $grossProfit : null,
                 'today_expenses' => $isOwner ? $todayExpenses : null,
                 'net_profit' => $isOwner ? $netProfit : null,
-                'tax' => round((float) (clone $today)->sum('vat') + (float) (clone $today)->sum('sscl'), 2),
+                'tax' => round((float) (clone $todaySales)->sum('vat') + (float) (clone $todaySales)->sum('sscl'), 2),
                 'expiring_value' => $expiringValue,
                 'prescriptions_today' => $isPharmacy ? Prescription::where('branch_id', $branchId)->whereDate('created_at', today())->count() : 0,
             ],
