@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import OnlineOrderAlert from '../Components/OnlineOrderAlert';
 import { useT } from '../lib/i18n';
 import { getIndustryTheme } from '../lib/industryTheme';
 
@@ -276,9 +277,17 @@ function adminNavigation(t) {
         { label: t('Super Admins'), href: '/admin/admins', match: '/admin/admins', icon: 'users' },
         { label: t('SMS Gateway'), href: '/admin/sms', match: '/admin/sms', icon: 'settings' },
         { label: t('Invoice Designs'), href: '/admin/invoice-designs', match: '/admin/invoice-designs', icon: 'sales' },
+        { label: t('Uber Eats & PickMe'), href: '/admin/delivery', match: '/admin/delivery', icon: 'truck' },
         { label: t('Bank Account'), href: '/admin/bank-account', match: '/admin/bank-account', icon: 'sales' },
         { label: t('Invoice Studio'), href: '/admin/invoice-studio', match: '/admin/invoice-studio', icon: 'sales' },
     ];
+}
+
+/** Puts Online Orders under Sales, only in branches that a super admin gave permission. */
+function withOnlineOrders(items, deliveryPlatforms, t) {
+    if (deliveryPlatforms.length === 0) return items;
+    const link = { label: t('Online Orders'), href: '/online-orders', match: '/online-orders', icon: 'truck' };
+    return items.flatMap((item) => (item.href === '/pos/sales' ? [item, link] : [item]));
 }
 
 /** Hides links to modules the super admin removed, and section titles left without links. */
@@ -321,7 +330,7 @@ function initialsOf(name) {
 }
 
 export default function AppLayout({ children, fullBleed = false }) {
-    const { auth, tenant, branch, branches, flash, blockedPaths = [], subscriptionDaysLeft = null, notices = [], url } = { ...usePage().props, url: usePage().url };
+    const { auth, tenant, branch, branches, flash, blockedPaths = [], deliveryPlatforms = [], subscriptionDaysLeft = null, notices = [], url } = { ...usePage().props, url: usePage().url };
     const { t } = useT();
     const [menuOpen, setMenuOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
@@ -329,7 +338,7 @@ export default function AppLayout({ children, fullBleed = false }) {
     const isPlatformAdmin = Boolean(auth?.user?.is_super_admin && !auth?.user?.has_shop);
     const items = isPlatformAdmin
         ? adminNavigation(t)
-        : allowedItems(navigation(t, tenant?.features ?? [], auth?.user?.is_manager, auth?.user?.is_owner), blockedPaths);
+        : allowedItems(withOnlineOrders(navigation(t, tenant?.features ?? [], auth?.user?.is_manager, auth?.user?.is_owner), deliveryPlatforms, t), blockedPaths);
     const path = url.split('?')[0];
 
     useEffect(() => {
@@ -572,6 +581,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                         </button>
                     </div>
                 </header>
+                {deliveryPlatforms.length > 0 && <OnlineOrderAlert />}
                 <ShopBanners notices={notices} daysLeft={subscriptionDaysLeft} canDismiss={auth?.user?.is_manager} t={t} />
                 <main className={fullBleed ? 'min-w-0 flex-1 overflow-hidden' : 'mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6'}>{children}</main>
             </div>

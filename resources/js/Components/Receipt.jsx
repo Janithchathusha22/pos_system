@@ -42,7 +42,7 @@ export default function Receipt({ sale, tenant, dictionary, locale, layoutOverri
     const showCustomer = inv.show_customer !== false;
     const showSignature = Boolean(inv.show_signature);
 
-    const methods = { cash: t('Cash'), card: t('Card'), qr: t('QR'), bank: t('Bank'), cheque: t('Cheque'), credit: t('Credit') };
+    const methods = { cash: t('Cash'), card: t('Card'), qr: t('QR'), bank: t('Bank'), cheque: t('Cheque'), credit: t('Credit'), uber_eats: t('uber_eats'), pickme: t('pickme') };
     const areaClass = forPrint ? '' : 'print-area ';
     const footerText = pick(tenant?.receipt_footer, lang);
 
