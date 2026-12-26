@@ -62,6 +62,10 @@ class ShopController extends Controller
         ]);
 
         $tenant = $request->user()->tenant;
+        if (isset($data['features'])) {
+            // Functions removed by the super admin cannot be turned back on by the owner.
+            $data['features'] = array_values(array_diff($data['features'], $tenant->blocked_features ?? []));
+        }
         $existingInv = $tenant->invoice_settings ?? [];
 
         foreach (['header_image_path', 'signature_image_path'] as $imgKey) {
@@ -104,7 +108,7 @@ class ShopController extends Controller
 
         return Inertia::render('Settings/Shop', [
             'settings' => $request->user()->tenant,
-            'featureLabels' => config('industries.features'),
+            'featureLabels' => collect(config('industries.features'))->except($request->user()->tenant->blocked_features ?? []),
             'industries' => array_keys(config('industries.presets')),
             'dbDriver' => config('database.default'),
             'invoiceTemplates' => array_values(config('invoice_plans.templates', [])),
@@ -155,6 +159,10 @@ class ShopController extends Controller
         ]);
 
         $tenant = $request->user()->tenant;
+        if (isset($data['features'])) {
+            // Functions removed by the super admin cannot be turned back on by the owner.
+            $data['features'] = array_values(array_diff($data['features'], $tenant->blocked_features ?? []));
+        }
         $existingInv = $tenant->invoice_settings ?? [];
         if (isset($data['invoice_settings']) && is_array($data['invoice_settings'])) {
             // Preserve uploaded image paths so saving text settings never wipes them.

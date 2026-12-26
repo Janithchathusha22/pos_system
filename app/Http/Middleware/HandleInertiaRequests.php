@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Branch;
+use App\Models\TenantNotice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
@@ -45,12 +46,17 @@ class HandleInertiaRequests extends Middleware
                     'has_active_shop' => $user->hasActivePosShop(),
                 ] : null,
             ],
-            'tenant' => $tenant?->only([
+            'tenant' => $tenant ? [...$tenant->only([
                 'id', 'name', 'industry', 'plan', 'subscription_status', 'subscription_expires_at',
-                'features', 'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
+                'currency', 'vat_rate', 'sscl_rate', 'service_charge_rate',
                 'prices_include_tax', 'receipt_header', 'receipt_footer', 'phone', 'vat_number',
                 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings', 'default_locale',
-            ]),
+            ]), 'features' => $tenant->effectiveFeatures()] : null,
+            'blockedPaths' => $tenant?->blockedPaths() ?? [],
+            'subscriptionDaysLeft' => $tenant?->subscriptionDaysLeft(),
+            'notices' => fn () => $tenant
+                ? TenantNotice::where('tenant_id', $tenant->id)->whereNull('dismissed_at')->latest('id')->limit(3)->get(['id', 'message'])
+                : [],
             'branch' => $user?->branch?->only(['id', 'name', 'code', 'address']),
             'branches' => fn () => ($user && $user->tenant_id !== null) ? Branch::orderBy('name')->get(['id', 'name', 'code']) : [],
             'locale' => $locale,
