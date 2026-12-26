@@ -97,6 +97,7 @@ export default function Receipt({ sale, tenant, dictionary, locale, layoutOverri
                     header_image_path: inv.header_image_path || null,
                     signature_image_path: inv.signature_image_path || null,
                     template: inv.template || 'classic',
+                    design: inv.design || null,
                     primary_color: accent,
                     header_style: inv.header_style || 'solid',
                     bank_details: inv.bank_details || '',

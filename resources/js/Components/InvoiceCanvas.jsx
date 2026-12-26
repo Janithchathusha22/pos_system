@@ -1,4 +1,6 @@
+import { DEFAULT_DESIGN, DESIGN_FONTS, isDesignKey } from '../lib/invoiceDesign';
 import { num } from '../lib/util';
+import DesignHeader, { readableOn } from './DesignHeader';
 
 function hexToRgba(hex, alpha = 0.1) {
     if (!hex || typeof hex !== 'string') {
@@ -23,6 +25,7 @@ function hexToRgba(hex, alpha = 0.1) {
  *  - Standalone ALTRIX Invoice Studio (Builder, Show, Branding, Showcase, PublicView)
  *
  * Supports 5 templates: classic | modern | studio | minimal | bold
+ * and super admin designs: template "design:ID" with the saved layout in branding.design
  * Supports 4 header styles: solid | soft | dark | minimal
  * Supports 3 custom images: logo_path, header_image_path, signature_image_path
  */
@@ -34,8 +37,11 @@ export default function InvoiceCanvas({
     watermarkText = null,
     t = (key) => key,
 }) {
-    const primary = branding.primary_color || branding.accent_color || '#0f6a5c';
-    const template = branding.template || 'modern';
+    const design = isDesignKey(branding.template) && branding.design ? { ...DEFAULT_DESIGN, ...branding.design } : null;
+    const ownColor = branding.primary_color || branding.accent_color;
+    const primary = design && (!design.allow_color || !ownColor) ? design.primary : ownColor || '#0f6a5c';
+    // A design that is no longer available falls back to the classic template.
+    const template = design ? 'design' : isDesignKey(branding.template) ? 'classic' : branding.template || 'modern';
     const headerStyle = branding.header_style || 'solid';
     const currency = invoice.currency || branding.currency || 'LKR';
     const softTint = hexToRgba(primary, 0.08);
@@ -118,6 +124,10 @@ export default function InvoiceCanvas({
     );
 
     const renderHeader = () => {
+        if (design) {
+            return <DesignHeader design={design} primary={primary} branding={{ ...branding, business_name: businessName }} invoice={invoice} heading={heading} showLogo={showLogo} t={t} />;
+        }
+
         if (template === 'studio') {
             return (
                 <div className="mb-6 overflow-hidden rounded-2xl border border-slate-200">
@@ -314,7 +324,39 @@ export default function InvoiceCanvas({
         );
     };
 
-    const tableHeaderStyle = template === 'minimal'
+    const roundTable = design ? design.corners === 'round' && design.table === 'filled' : template !== 'minimal';
+    const onPrimary = design ? readableOn(primary) : '#ffffff';
+    const infoStyle = design
+        ? {
+              backgroundColor: design.info === 'tint' ? softTint : 'transparent',
+              border: design.info === 'plain' ? 'none' : `1px solid ${borderTint}`,
+              padding: design.info === 'plain' ? 0 : undefined,
+              borderRadius: design.corners === 'square' ? 0 : undefined,
+          }
+        : { backgroundColor: template === 'minimal' ? '#f8fafc' : softTint, border: `1px solid ${template === 'minimal' ? '#e2e8f0' : borderTint}` };
+    const totalRowStyle = design?.totals === 'plain'
+        ? { color: primary, borderTop: `2px solid ${primary}` }
+        : { backgroundColor: primary, color: onPrimary };
+    const pageStyle = design
+        ? {
+              color: design.text,
+              backgroundColor: design.paper,
+              fontFamily: DESIGN_FONTS[design.font],
+              padding: `${design.pad_top}px ${design.pad_side}px ${design.pad_bottom}px`,
+              // One full A4 page, so the artwork always reaches the bottom. Longer invoices repeat it.
+              aspectRatio: '210 / 297',
+              overflow: 'visible',
+              ...(design.background_path
+                  ? { backgroundImage: `url("${design.background_path}")`, backgroundSize: '100% auto', backgroundRepeat: 'repeat-y' }
+                  : {}),
+          }
+        : {};
+
+    const tableHeaderStyle = design
+        ? design.table === 'filled'
+            ? { backgroundColor: primary, color: onPrimary }
+            : { color: primary, borderBottom: `2px solid ${primary}`, borderTop: design.table === 'grid' ? `2px solid ${primary}` : undefined }
+        : template === 'minimal'
         ? { borderBottom: `2px solid ${primary}`, color: primary, backgroundColor: 'transparent' }
         : { backgroundColor: primary, color: '#ffffff' };
 
@@ -325,6 +367,7 @@ export default function InvoiceCanvas({
                 fontSize: 13,
                 lineHeight: 1.45,
                 borderLeft: template === 'bold' ? `6px solid ${primary}` : undefined,
+                ...pageStyle,
             }}
             lang={locale}
         >
@@ -336,11 +379,17 @@ export default function InvoiceCanvas({
                 </div>
             )}
 
+            {design?.logo_watermark && showLogo && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <img src={branding.logo_path} alt="" style={{ width: '55%', opacity: 0.06, objectFit: 'contain' }} />
+                </div>
+            )}
+
             <div className="relative">
                 {renderHeader()}
 
                 {/* Client / Meta / Event Info Strip */}
-                <div className="mb-5 grid gap-4 rounded-xl p-4 text-xs sm:grid-cols-2" style={{ backgroundColor: template === 'minimal' ? '#f8fafc' : softTint, border: `1px solid ${template === 'minimal' ? '#e2e8f0' : borderTint}` }}>
+                <div className="mb-5 grid gap-4 rounded-xl p-4 text-xs sm:grid-cols-2" style={infoStyle}>
                     {showCustomer && (
                         <div>
                             <div className="text-[10px] font-extrabold uppercase tracking-[0.16em]" style={{ color: primary }}>
@@ -404,24 +453,24 @@ export default function InvoiceCanvas({
                 </div>
 
                 {/* Line Items Table */}
-                <table className="w-full border-collapse text-left text-xs">
+                <table className={`w-full border-collapse text-left text-xs ${design?.table === 'grid' ? '[&_td]:border [&_td]:border-slate-300 [&_th]:border [&_th]:border-slate-300' : ''}`}>
                     <thead>
                         <tr style={tableHeaderStyle}>
-                            <th className={`px-3 py-2.5 font-bold ${template !== 'minimal' ? 'rounded-tl-lg' : ''}`}>#</th>
+                            <th className={`px-3 py-2.5 font-bold ${roundTable ? 'rounded-tl-lg' : ''}`}>#</th>
                             <th className="px-3 py-2.5 font-bold">{t('Item / Description')}</th>
                             <th className="px-3 py-2.5 text-right font-bold">{t('Qty')}</th>
                             <th className="px-3 py-2.5 text-right font-bold">{t('Rate')}</th>
                             {items.some((item) => Number(item.discount || 0) > 0) && (
                                 <th className="px-3 py-2.5 text-right font-bold">{t('Discount')}</th>
                             )}
-                            <th className={`px-3 py-2.5 text-right font-bold ${template !== 'minimal' ? 'rounded-tr-lg' : ''}`}>{t('Amount')}</th>
+                            <th className={`px-3 py-2.5 text-right font-bold ${roundTable ? 'rounded-tr-lg' : ''}`}>{t('Amount')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 border-b border-slate-200">
                         {items.map((item, idx) => {
                             const hasAnyItemDiscount = items.some((i) => Number(i.discount || 0) > 0);
                             return (
-                                <tr key={idx} className={idx % 2 === 1 && template === 'classic' ? 'bg-slate-50/60' : ''}>
+                                <tr key={idx} className={idx % 2 === 1 && (template === 'classic' || design?.table === 'striped') ? 'bg-slate-50/60' : ''}>
                                     <td className="tabular px-3 py-3 text-slate-500">{idx + 1}</td>
                                     <td className="px-3 py-3">
                                         <div className="font-bold text-slate-900">{item.title}</div>
@@ -492,7 +541,7 @@ export default function InvoiceCanvas({
                         )}
                     </div>
 
-                    <div className="w-72 overflow-hidden rounded-xl border" style={{ borderColor: borderTint }}>
+                    <div className={`w-72 overflow-hidden border ${design?.corners === 'square' ? '' : 'rounded-xl'}`} style={{ borderColor: borderTint }}>
                         <div className="space-y-1.5 bg-slate-50/70 p-4 text-xs">
                             <div className="flex justify-between">
                                 <span className="text-slate-600">{t('Subtotal')}</span>
@@ -529,7 +578,7 @@ export default function InvoiceCanvas({
                                 </div>
                             )}
                         </div>
-                        <div className="flex items-center justify-between px-4 py-3 text-base font-black text-white tabular" style={{ backgroundColor: primary }}>
+                        <div className="flex items-center justify-between px-4 py-3 text-base font-black tabular" style={totalRowStyle}>
                             <span>{t('Total')}</span>
                             <span>{currency} {num(total)}</span>
                         </div>
@@ -579,7 +628,10 @@ export default function InvoiceCanvas({
                 )}
 
                 {footer && (
-                    <div className="mt-6 border-t border-slate-200 pt-3 text-center text-xs font-medium text-slate-600">
+                    <div
+                        className={design?.footer_band ? 'mt-6 px-4 py-3 text-center text-xs font-bold' : 'mt-6 border-t border-slate-200 pt-3 text-center text-xs font-medium text-slate-600'}
+                        style={design?.footer_band ? { backgroundColor: primary, color: onPrimary, borderRadius: design.corners === 'round' ? 12 : 0 } : undefined}
+                    >
                         {footer}
                     </div>
                 )}

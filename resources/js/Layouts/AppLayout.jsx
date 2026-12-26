@@ -176,6 +176,7 @@ function navigation(t, features, isManager, isOwner) {
 
             isManager && { section: t('Settings') },
             isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
+            isManager && { label: t('Invoice Designs'), href: '/invoice-designs', match: '/invoice-designs', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
@@ -219,6 +220,7 @@ function navigation(t, features, isManager, isOwner) {
 
             isManager && { section: t('Settings') },
             isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
+            isManager && { label: t('Invoice Designs'), href: '/invoice-designs', match: '/invoice-designs', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
             isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
@@ -260,6 +262,7 @@ function navigation(t, features, isManager, isOwner) {
         isManager && { label: t('Profit Margin'), href: '/reports/profit-margin', match: '/reports/profit-margin', icon: 'chart' },
         isManager && { section: t('Settings') },
         isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
+        isManager && { label: t('Invoice Designs'), href: '/invoice-designs', match: '/invoice-designs', icon: 'sales' },
         isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
         isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
         isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
@@ -272,6 +275,7 @@ function adminNavigation(t) {
         { label: t('Shops & Subscriptions'), href: '/admin/shops', match: '/admin/shops', icon: 'dashboard' },
         { label: t('Super Admins'), href: '/admin/admins', match: '/admin/admins', icon: 'users' },
         { label: t('SMS Gateway'), href: '/admin/sms', match: '/admin/sms', icon: 'settings' },
+        { label: t('Invoice Designs'), href: '/admin/invoice-designs', match: '/admin/invoice-designs', icon: 'sales' },
         { label: t('Bank Account'), href: '/admin/bank-account', match: '/admin/bank-account', icon: 'sales' },
         { label: t('Invoice Studio'), href: '/admin/invoice-studio', match: '/admin/invoice-studio', icon: 'sales' },
     ];

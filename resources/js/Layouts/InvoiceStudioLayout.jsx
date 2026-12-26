@@ -35,6 +35,7 @@ export default function InvoiceStudioLayout({ children }) {
         { label: 'Dashboard', href: '/invoice-studio', match: '/invoice-studio', exact: true, icon: '📋' },
         { label: 'New Invoice', href: '/invoice-studio/create', match: '/invoice-studio/create', icon: '✨' },
         { label: 'Branding & Colors', href: '/invoice-studio/branding', match: '/invoice-studio/branding', icon: '🎨' },
+        { label: 'Invoice Designs', href: '/invoice-designs', match: '/invoice-designs', icon: '🖼' },
         { label: 'Plans & Quota', href: '/invoice-studio/plans', match: '/invoice-studio/plans', icon: '💳' },
     ];
 

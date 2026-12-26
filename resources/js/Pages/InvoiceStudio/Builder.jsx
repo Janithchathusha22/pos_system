@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import InvoiceCanvas from '../../Components/InvoiceCanvas';
 import { Button, Card, Field, Input, Select } from '../../Components/ui';
 import InvoiceStudioLayout from '../../Layouts/InvoiceStudioLayout';
+import { findDesign } from '../../lib/invoiceDesign';
 import { num } from '../../lib/util';
 
 export default function Builder({
@@ -96,6 +97,7 @@ export default function Builder({
         header_image_path: profile?.header_image_path || null,
         signature_image_path: profile?.signature_image_path || null,
         template: data.template,
+        design: findDesign(templates, data.template),
         primary_color: data.primary_color,
         header_style: data.header_style,
         bank_details: profile?.bank_details || '',
@@ -104,7 +106,7 @@ export default function Builder({
         show_logo: profile?.show_logo !== false,
         show_header_image: profile?.show_header_image !== false,
         show_signature: profile?.show_signature !== false,
-    }), [profile, data.heading, data.template, data.primary_color, data.header_style, data.terms]);
+    }), [profile, templates, data.heading, data.template, data.primary_color, data.header_style, data.terms]);
 
     const canIssue = quota?.is_unlimited || quota?.can_issue || (mode === 'edit' && invoiceStatus !== 'draft');
 
@@ -386,7 +388,7 @@ export default function Builder({
                         <div className="mb-2 flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Live A4 Invoice Preview</span>
                             <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft ring-1 ring-line">
-                                {data.template} · {data.header_style}
+                                {templates.find((tpl) => tpl.key === data.template)?.name ?? data.template} · {data.header_style}
                             </span>
                         </div>
                         <div className="max-h-[780px] overflow-auto rounded-2xl border border-line bg-slate-200 p-3 shadow-inner">

@@ -4,6 +4,7 @@ import PrintPortal from '../../Components/PrintPortal';
 import Receipt, { defaultInvoiceHeading } from '../../Components/Receipt';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { useT } from '../../lib/i18n';
+import { findDesign } from '../../lib/invoiceDesign';
 
 const DEFAULT_ACCENT_SWATCHES = ['#0f6a5c', '#0f172a', '#1d4ed8', '#4338ca', '#7c3aed', '#be123c', '#9f1239', '#b45309', '#d97706', '#047857', '#0e7490', '#334155'];
 
@@ -77,10 +78,11 @@ export default function ShopSettings({
         receipt_footer: data.receipt_footer,
         invoice_settings: {
             ...inv,
+            design: findDesign(invoiceTemplates, inv.template),
             header_image_path: settings.invoice_settings?.header_image_path ?? inv.header_image_path,
             signature_image_path: settings.invoice_settings?.signature_image_path ?? inv.signature_image_path,
         },
-    }), [settings, data, inv]);
+    }), [settings, data, inv, invoiceTemplates]);
 
     const swatches = invoiceColorPalettes.length > 0 ? invoiceColorPalettes.map((p) => p.hex) : DEFAULT_ACCENT_SWATCHES;
     const templatesList = invoiceTemplates.length > 0
