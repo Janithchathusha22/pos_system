@@ -27,7 +27,9 @@ class EnsureSubscriptionActive
         $tenant = $user->tenant;
         if ($tenant && ! $tenant->isSubscriptionActive()) {
             if ($request->expectsJson()) {
-                return response()->json(['message' => __('Shop subscription is suspended or expired. Please contact ALTRIX POS to renew.')], 402);
+                return response()->json(['message' => $tenant->isNotApproved()
+                    ? __('This shop is not approved yet.')
+                    : __('Shop subscription is suspended or expired. Please contact ALTRIX POS to renew.')], 402);
             }
 
             return redirect()->route('subscription.expired');

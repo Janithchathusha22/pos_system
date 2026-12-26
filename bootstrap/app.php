@@ -2,7 +2,9 @@
 
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureHasShop;
+use App\Http\Middleware\EnsureModuleAllowed;
 use App\Http\Middleware\EnsureSubscriptionActive;
+use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -29,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'feature' => EnsureFeatureEnabled::class,
+            'modules' => EnsureModuleAllowed::class,
+            'super_admin' => EnsureSuperAdmin::class,
             'role' => RoleMiddleware::class,
             'shop' => EnsureHasShop::class,
             'subscription' => EnsureSubscriptionActive::class,
