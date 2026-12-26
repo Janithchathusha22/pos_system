@@ -64,7 +64,7 @@ export default function Kitchen() {
                                         <article key={order.id} className={`rounded-xl border bg-surface p-4 ${age >= 15 && status !== 'ready' ? 'border-danger-600/40' : 'border-line'}`}>
                                             <header className="mb-2 flex items-start justify-between gap-2">
                                                 <div>
-                                                    <div className="font-bold">{order.table ? `${t('Table')} ${order.table.name}` : t(order.order_type === 'delivery' ? 'Delivery' : 'Takeaway')}</div>
+                                                    <div className="font-bold">{order.table ? `${t('Table')} ${order.table.name}` : t({ delivery: 'Delivery', uber_eats: 'uber_eats', pickme: 'pickme' }[order.order_type] ?? 'Takeaway')}</div>
                                                     <div className="text-xs text-ink-soft">{order.kot_no}</div>
                                                 </div>
                                                 <span className={`tabular rounded-md px-2 py-0.5 text-xs font-semibold ${age >= 15 ? 'bg-danger-50 text-danger-600' : 'bg-paper text-ink-soft'}`}>

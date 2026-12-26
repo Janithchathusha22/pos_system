@@ -5,6 +5,7 @@ import Receipt, { defaultInvoiceHeading } from '../../Components/Receipt';
 import { Button, Card, Checkbox, Field, Input, PageHeader, Select, TrilingualInput } from '../../Components/ui';
 import { downloadElementAsPdf, downloadElementAsPng } from '../../lib/downloadInvoice';
 import { useT } from '../../lib/i18n';
+import { findDesign } from '../../lib/invoiceDesign';
 
 const FALLBACK_SWATCHES = ['#0f6a5c', '#0f172a', '#1d4ed8', '#4338ca', '#7c3aed', '#be123c', '#9f1239', '#b45309', '#d97706', '#047857', '#0e7490', '#334155'];
 
@@ -86,10 +87,11 @@ export default function InvoiceCustomizer({
         receipt_footer: data.receipt_footer,
         invoice_settings: {
             ...inv,
+            design: findDesign(invoiceTemplates, inv.template),
             header_image_path: settings.invoice_settings?.header_image_path ?? null,
             signature_image_path: settings.invoice_settings?.signature_image_path ?? null,
         },
-    }), [settings, data.receipt_header, data.receipt_footer, inv]);
+    }), [settings, data.receipt_header, data.receipt_footer, inv, invoiceTemplates]);
 
     const sampleSale = useMemo(() => ({
         invoice_no: 'INV-2612-0042',
@@ -144,6 +146,9 @@ export default function InvoiceCustomizer({
                 subtitle={t('Customize your shop logo, header banner image, signature, header text, templates & colors.')}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="secondary" href="/invoice-designs">
+                            {t('Get more designs')}
+                        </Button>
                         <Button type="button" variant="secondary" href="/settings/shop">
                             {t('Shop Settings')}
                         </Button>
@@ -495,7 +500,7 @@ export default function InvoiceCustomizer({
                             <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('Live Invoice Preview')}</span>
                             <div className="flex items-center gap-1.5">
                                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-ink-soft ring-1 ring-line">
-                                    {inv.layout === 'a4' ? `A4 · ${inv.template}` : inv.layout === 'thermal_58' ? '58mm Thermal' : '80mm Thermal'}
+                                    {inv.layout === 'a4' ? `A4 · ${templatesList.find((tpl) => tpl.key === inv.template)?.name ?? inv.template}` : inv.layout === 'thermal_58' ? '58mm Thermal' : '80mm Thermal'}
                                 </span>
                                 <Button size="sm" variant="secondary" disabled={Boolean(downloading)} onClick={() => handleDownload('png')}>
                                     {downloading === 'png' ? '…' : 'PNG'}

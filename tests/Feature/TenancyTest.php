@@ -19,6 +19,7 @@ class TenancyTest extends TestCase
             'shop_name' => 'Colombo Kitchen',
             'industry' => 'restaurant',
             'locale' => 'si',
+            'phone' => '0771234567',
             'owner_name' => 'Owner',
             'email' => 'owner@example.com',
             'password' => 'secret-pass',

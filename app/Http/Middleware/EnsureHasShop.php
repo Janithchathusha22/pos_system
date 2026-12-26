@@ -25,7 +25,7 @@ class EnsureHasShop
                 return response()->json(['message' => __('This area is reserved for ALTRIX POS shop accounts.')], 403);
             }
 
-            return redirect()->route('invoice-studio.index');
+            return redirect()->route($user->isSuperAdmin() ? 'admin.shops.index' : 'invoice-studio.index');
         }
 
         return $next($request);

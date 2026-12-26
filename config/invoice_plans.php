@@ -191,11 +191,12 @@ return [
         ['hex' => '#334155', 'name' => 'Executive Slate'],
     ],
 
+    // Used until a super admin saves an account at /admin/bank-account. No sample number here: users would pay to it.
     'bank_payment' => [
-        'bank_name' => env('INVOICE_BANK_NAME', 'Commercial Bank of Ceylon'),
-        'account_name' => env('INVOICE_ACCOUNT_NAME', 'ALTRIX Technologies'),
-        'account_number' => env('INVOICE_ACCOUNT_NUMBER', '8001 2345 6789'),
-        'branch' => env('INVOICE_BANK_BRANCH', 'Colombo Head Office'),
+        'bank_name' => env('INVOICE_BANK_NAME'),
+        'account_name' => env('INVOICE_ACCOUNT_NAME'),
+        'account_number' => env('INVOICE_ACCOUNT_NUMBER'),
+        'branch' => env('INVOICE_BANK_BRANCH'),
         'whatsapp' => env('INVOICE_WHATSAPP_NUMBER', '94783356601'),
     ],
 

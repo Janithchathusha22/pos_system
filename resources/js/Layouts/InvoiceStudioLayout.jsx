@@ -30,11 +30,12 @@ export default function InvoiceStudioLayout({ children }) {
         router.post('/logout', {}, { onFinish: () => setLoggingOut(false) });
     };
 
-    const isSuperAdmin = Boolean(auth?.user?.is_super_admin || (auth?.user?.is_owner && auth?.user?.has_shop));
+    const isSuperAdmin = Boolean(auth?.user?.is_super_admin);
     const navItems = [
         { label: 'Dashboard', href: '/invoice-studio', match: '/invoice-studio', exact: true, icon: '📋' },
         { label: 'New Invoice', href: '/invoice-studio/create', match: '/invoice-studio/create', icon: '✨' },
         { label: 'Branding & Colors', href: '/invoice-studio/branding', match: '/invoice-studio/branding', icon: '🎨' },
+        { label: 'Invoice Designs', href: '/invoice-designs', match: '/invoice-designs', icon: '🖼' },
         { label: 'Plans & Quota', href: '/invoice-studio/plans', match: '/invoice-studio/plans', icon: '💳' },
     ];
 

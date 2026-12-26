@@ -34,6 +34,24 @@ return [
         'wholesale_price' => 'Wholesale pricing tier',
     ],
 
+    /*
+    | General modules every shop has. The super admin can block them per shop;
+    | a blocked module's URL prefixes are refused and hidden from the menu.
+    */
+    'modules' => [
+        'inventory' => ['label' => 'Inventory, Suppliers & Stock', 'paths' => ['/inventory']],
+        'customers' => ['label' => 'Customers', 'paths' => ['/pos/customers']],
+        'reports' => ['label' => 'Reports', 'paths' => ['/reports']],
+        'finance' => ['label' => 'Finance (Dues, Cheques, Expenses)', 'paths' => ['/finance']],
+        'shipping' => ['label' => 'Shipping & Dispatch', 'paths' => ['/shipping']],
+        'manufacturing' => ['label' => 'Manufacturing & Assembly', 'paths' => ['/manufacturing']],
+        'multi_branch' => ['label' => 'Multiple Branches', 'paths' => ['/branches', '/settings/branches']],
+        'invoice_customizer' => ['label' => 'Invoice Customizer', 'paths' => ['/settings/invoice-customizer', '/invoice-designs']],
+        'staff_users' => ['label' => 'Staff Users', 'paths' => ['/settings/users']],
+        'backup' => ['label' => 'Backup & Restore', 'paths' => ['/settings/backup']],
+        'sms' => ['label' => 'Own SMS Gateway', 'paths' => ['/settings/sms']],
+    ],
+
     'presets' => [
 
         'computer' => [

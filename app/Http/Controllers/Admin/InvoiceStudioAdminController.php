@@ -24,9 +24,7 @@ class InvoiceStudioAdminController extends Controller
 
     private function authorizeAdmin(Request $request): void
     {
-        $user = $request->user();
-        $allowed = $user && ($user->isSuperAdmin() || ($user->hasRole('owner') && app()->isLocal()));
-        abort_unless($allowed, 403);
+        abort_unless((bool) $request->user()?->isSuperAdmin(), 403);
     }
 
     public function index(Request $request): Response

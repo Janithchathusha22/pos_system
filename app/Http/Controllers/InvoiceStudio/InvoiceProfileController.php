@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\InvoiceStudio;
 
 use App\Http\Controllers\Controller;
+use App\Services\InvoiceStudio\InvoiceDesignCatalog;
 use App\Services\InvoiceStudio\InvoiceQuotaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 class InvoiceProfileController extends Controller
 {
-    public function __construct(private readonly InvoiceQuotaService $quota) {}
+    public function __construct(private readonly InvoiceQuotaService $quota, private readonly InvoiceDesignCatalog $designs) {}
 
     public function edit(Request $request): Response
     {
@@ -25,7 +26,7 @@ class InvoiceProfileController extends Controller
             'profile' => $profile,
             'quota' => $this->quota->summary($user),
             'professions' => array_values(config('invoice_plans.professions', [])),
-            'templates' => array_values(config('invoice_plans.templates', [])),
+            'templates' => $this->designs->templatesFor($user),
             'headerStyles' => array_values(config('invoice_plans.header_styles', [])),
             'colorPalettes' => config('invoice_plans.color_palettes', []),
         ]);
@@ -45,7 +46,7 @@ class InvoiceProfileController extends Controller
             'website' => ['nullable', 'string', 'max:140'],
             'address' => ['nullable', 'string', 'max:500'],
             'tax_no' => ['nullable', 'string', 'max:64'],
-            'template' => ['required', Rule::in(array_keys(config('invoice_plans.templates', ['modern' => []])))],
+            'template' => ['required', $this->designs->templateRule($request->user(), $profile->template)],
             'primary_color' => ['required', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'secondary_color' => ['nullable', 'string', 'max:20'],
             'header_style' => ['required', Rule::in(array_keys(config('invoice_plans.header_styles', ['solid' => []])))],

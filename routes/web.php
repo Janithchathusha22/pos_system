@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\BankAccountController;
+use App\Http\Controllers\Admin\DeliveryPlatformController;
+use App\Http\Controllers\Admin\InvoiceDesignController;
 use App\Http\Controllers\Admin\InvoiceStudioAdminController;
 use App\Http\Controllers\Admin\SuperAdminController;
+use App\Http\Controllers\Admin\SuperAdminUserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterShopController;
@@ -13,6 +17,7 @@ use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Delivery\OnlineOrderController;
 use App\Http\Controllers\Finance\ChequeController;
 use App\Http\Controllers\Finance\DuesController;
 use App\Http\Controllers\Finance\ExpenseController;
@@ -28,6 +33,7 @@ use App\Http\Controllers\Inventory\ReorderController;
 use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\SupplierController;
 use App\Http\Controllers\Inventory\SupplierReturnController;
+use App\Http\Controllers\InvoiceStudio\InvoiceDesignStoreController;
 use App\Http\Controllers\InvoiceStudio\InvoicePlanController;
 use App\Http\Controllers\InvoiceStudio\InvoiceProfileController;
 use App\Http\Controllers\InvoiceStudio\InvoiceStudioAuthController;
@@ -52,9 +58,11 @@ use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\BranchController;
 use App\Http\Controllers\Settings\SampleDataController;
 use App\Http\Controllers\Settings\ShopController;
+use App\Http\Controllers\Settings\SmsController;
 use App\Http\Controllers\Settings\UserController;
 use App\Http\Controllers\TranslationController;
 use App\Http\Controllers\Vehicle\VehicleRentalController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -98,15 +106,60 @@ Route::get('/i/{token}', [InvoiceStudioController::class, 'publicView'])->name('
 Route::match(['get', 'post'], '/logout', [LoginController::class, 'destroy'])->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/subscription/expired', fn () => Inertia::render('Subscription/Expired'))->name('subscription.expired');
-    Route::get('/admin/shops', [SuperAdminController::class, 'index'])->name('admin.shops.index');
-    Route::put('/admin/shops/{tenant}', [SuperAdminController::class, 'updateSubscription'])->name('admin.shops.update');
+    Route::get('/subscription/expired', fn (Request $request) => $request->user()->tenant?->isSubscriptionActive()
+        ? redirect()->route('dashboard')
+        : Inertia::render('Subscription/Expired'))->name('subscription.expired');
 
-    /* ---------------- Super-Admin: Invoice Studio Controls ---------------- */
-    Route::get('/admin/invoice-studio', [InvoiceStudioAdminController::class, 'index'])->name('admin.invoice-studio.index');
-    Route::post('/admin/invoice-studio/orders/{order}/approve', [InvoiceStudioAdminController::class, 'approveOrder'])->name('admin.invoice-studio.orders.approve');
-    Route::post('/admin/invoice-studio/orders/{order}/reject', [InvoiceStudioAdminController::class, 'rejectOrder'])->name('admin.invoice-studio.orders.reject');
-    Route::put('/admin/invoice-studio/subscriptions/{subscription}', [InvoiceStudioAdminController::class, 'updateSubscription'])->name('admin.invoice-studio.subscriptions.update');
+    /* ---------------- Super-Admin panel ---------------- */
+    Route::prefix('admin')->name('admin.')->middleware('super_admin')->group(function () {
+        Route::get('/shops', [SuperAdminController::class, 'index'])->name('shops.index');
+        Route::post('/shops', [SuperAdminController::class, 'store'])->name('shops.store');
+        Route::put('/shops/{tenant}', [SuperAdminController::class, 'updateSubscription'])->name('shops.update');
+        Route::post('/shops/{tenant}/approve', [SuperAdminController::class, 'approve'])->name('shops.approve');
+        Route::post('/shops/{tenant}/reject', [SuperAdminController::class, 'reject'])->name('shops.reject');
+        Route::post('/shops/{tenant}/paid', [SuperAdminController::class, 'markPaid'])->name('shops.paid');
+        Route::put('/shops/{tenant}/permissions', [SuperAdminController::class, 'updatePermissions'])->name('shops.permissions');
+        Route::post('/shops/{tenant}/warning', [SuperAdminController::class, 'sendWarning'])->name('shops.warning');
+        Route::put('/shops/{tenant}/sms-gateway', [SuperAdminController::class, 'updateShopGateway'])->name('shops.sms-gateway');
+        Route::delete('/shops/{tenant}/sms-gateway', [SuperAdminController::class, 'removeShopGateway'])->name('shops.sms-gateway.destroy');
+        Route::get('/admins', [SuperAdminUserController::class, 'index'])->name('admins.index');
+        Route::post('/admins', [SuperAdminUserController::class, 'store'])->name('admins.store');
+        Route::put('/admins/{admin}', [SuperAdminUserController::class, 'update'])->name('admins.update');
+        Route::get('/sms', [SuperAdminController::class, 'sms'])->name('sms.index');
+        Route::put('/sms', [SuperAdminController::class, 'updatePlatformGateway'])->name('sms.update');
+        Route::post('/sms/test', [SuperAdminController::class, 'testPlatformGateway'])->name('sms.test')->middleware('throttle:10,1');
+
+        Route::get('/delivery', [DeliveryPlatformController::class, 'index'])->name('delivery.index');
+        Route::put('/delivery/uber', [DeliveryPlatformController::class, 'updateUber'])->name('delivery.uber.update');
+        Route::post('/delivery/uber/test', [DeliveryPlatformController::class, 'testUber'])->name('delivery.uber.test')->middleware('throttle:10,1');
+        Route::post('/delivery/connections', [DeliveryPlatformController::class, 'storeConnection'])->name('delivery.connections.store');
+        Route::put('/delivery/connections/{connection}', [DeliveryPlatformController::class, 'updateConnection'])->name('delivery.connections.update');
+
+        Route::get('/bank-account', [BankAccountController::class, 'edit'])->name('bank-account.edit');
+        Route::put('/bank-account', [BankAccountController::class, 'update'])->name('bank-account.update');
+        Route::post('/bank-account/publish', [BankAccountController::class, 'publish'])->name('bank-account.publish');
+
+        Route::get('/invoice-designs', [InvoiceDesignController::class, 'index'])->name('invoice-designs.index');
+        Route::get('/invoice-designs/create', [InvoiceDesignController::class, 'create'])->name('invoice-designs.create');
+        Route::post('/invoice-designs', [InvoiceDesignController::class, 'store'])->name('invoice-designs.store');
+        Route::get('/invoice-designs/{design}/edit', [InvoiceDesignController::class, 'edit'])->name('invoice-designs.edit');
+        Route::post('/invoice-designs/{design}', [InvoiceDesignController::class, 'update'])->name('invoice-designs.update');
+        Route::post('/design-orders/{order}/approve', [InvoiceDesignController::class, 'approveOrder'])->name('design-orders.approve');
+        Route::post('/design-orders/{order}/reject', [InvoiceDesignController::class, 'rejectOrder'])->name('design-orders.reject');
+        Route::get('/design-orders/{order}/slip', [InvoiceDesignController::class, 'slip'])->name('design-orders.slip');
+
+        Route::get('/invoice-studio', [InvoiceStudioAdminController::class, 'index'])->name('invoice-studio.index');
+        Route::post('/invoice-studio/orders/{order}/approve', [InvoiceStudioAdminController::class, 'approveOrder'])->name('invoice-studio.orders.approve');
+        Route::post('/invoice-studio/orders/{order}/reject', [InvoiceStudioAdminController::class, 'rejectOrder'])->name('invoice-studio.orders.reject');
+        Route::put('/invoice-studio/subscriptions/{subscription}', [InvoiceStudioAdminController::class, 'updateSubscription'])->name('invoice-studio.subscriptions.update');
+    });
+
+    /* ---------------- Invoice designs: shops and Invoice Studio users ---------------- */
+    Route::prefix('invoice-designs')->name('invoice-designs.')->middleware(['subscription', 'modules'])->group(function () {
+        Route::get('/', [InvoiceDesignStoreController::class, 'index'])->name('index');
+        Route::post('/{design}/order', [InvoiceDesignStoreController::class, 'order'])->name('order')->middleware('throttle:20,1');
+        Route::post('/{design}/use', [InvoiceDesignStoreController::class, 'use'])->name('use');
+    });
 
     /* ---------------- Standalone Invoice Studio (Authenticated Workspace) ---------------- */
     Route::prefix('invoice-studio')->name('invoice-studio.')->group(function () {
@@ -130,7 +183,7 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
+Route::middleware(['auth', 'shop', 'subscription', 'modules'])->group(function () {
     Route::post('/branch', [PreferenceController::class, 'branch'])->name('branch.switch');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -145,6 +198,17 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
         Route::get('/', [ManufacturingController::class, 'index'])->name('index');
         Route::post('/bom', [ManufacturingController::class, 'saveBom'])->name('bom.save');
         Route::post('/build', [ManufacturingController::class, 'build'])->name('build');
+    });
+
+    /* ---------------- Uber Eats & PickMe Food orders ---------------- */
+    Route::prefix('online-orders')->name('online-orders.')->group(function () {
+        Route::get('/', [OnlineOrderController::class, 'index'])->name('index');
+        Route::get('/count', [OnlineOrderController::class, 'count'])->name('count');
+        Route::post('/', [OnlineOrderController::class, 'store'])->name('store');
+        Route::post('/{order}/accept', [OnlineOrderController::class, 'accept'])->name('accept');
+        Route::post('/{order}/reject', [OnlineOrderController::class, 'reject'])->name('reject');
+        Route::post('/{order}/bill', [OnlineOrderController::class, 'bill'])->name('bill');
+        Route::post('/{order}/status', [OnlineOrderController::class, 'advance'])->name('status');
     });
 
     /* ---------------- Shipping & Delivery Dispatch module ---------------- */
@@ -331,6 +395,10 @@ Route::middleware(['auth', 'shop', 'subscription'])->group(function () {
         Route::delete('/shop/logo', [ShopController::class, 'removeLogo'])->name('shop.logo.destroy')->middleware('role:owner');
         Route::post('/shop/invoice-image', [ShopController::class, 'uploadInvoiceImage'])->name('shop.invoice-image')->middleware('role:owner');
         Route::delete('/shop/invoice-image', [ShopController::class, 'removeInvoiceImage'])->name('shop.invoice-image.destroy')->middleware('role:owner');
+        Route::get('/sms', [SmsController::class, 'edit'])->name('sms.edit')->middleware('role:owner');
+        Route::put('/sms', [SmsController::class, 'update'])->name('sms.update')->middleware('role:owner');
+        Route::post('/sms/send', [SmsController::class, 'send'])->name('sms.send')->middleware(['role:owner', 'throttle:20,1']);
+        Route::post('/notices/{notice}/dismiss', [SmsController::class, 'dismissNotice'])->name('notices.dismiss');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');

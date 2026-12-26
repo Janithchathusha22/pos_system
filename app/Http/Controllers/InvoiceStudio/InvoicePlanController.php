@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\InvoiceStudio;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\InvoicePlanOrder;
 use App\Services\InvoiceStudio\InvoiceQuotaService;
+use App\Services\Sms\SuperAdminAlert;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -44,7 +46,7 @@ class InvoicePlanController extends Controller
             'profile' => $profile,
             'quota' => $this->quota->summary($user),
             'plans' => array_values(config('invoice_plans.plans', [])),
-            'bankPayment' => config('invoice_plans.bank_payment', []),
+            'bankPayment' => BankAccount::forBuyers(),
             'orders' => $orders,
         ]);
     }
@@ -74,7 +76,7 @@ class InvoicePlanController extends Controller
             $slipPath = '/uploads/payment-slips/'.$filename;
         }
 
-        InvoicePlanOrder::create([
+        $order = InvoicePlanOrder::create([
             'user_id' => $user->id,
             'plan_code' => $data['plan_code'],
             'amount_lkr' => (float) $plan['price_lkr'],
@@ -86,6 +88,9 @@ class InvoicePlanController extends Controller
             'note' => $data['note'] ?: null,
             'status' => 'pending',
         ]);
+
+        // Sent after the page is returned, so a slow SMS provider does not delay the buyer.
+        defer(fn () => app(SuperAdminAlert::class)->planOrder($order));
 
         return back()->with('success', __('Payment request submitted! Admin will verify and activate your 30-day plan shortly.'));
     }

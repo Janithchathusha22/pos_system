@@ -103,6 +103,7 @@ export default function Plans({ profile, quota, plans = [], bankPayment = {}, or
                                     <Button
                                         variant={plan.featured ? 'accent' : 'primary'}
                                         className="w-full"
+                                        disabled={!bankPayment.available}
                                         onClick={() => openOrderModal(plan)}
                                     >
                                         {isCurrent ? 'Renew 30 Days' : 'Activate Plan'} →
@@ -116,6 +117,9 @@ export default function Plans({ profile, quota, plans = [], bankPayment = {}, or
 
             {/* Bank Transfer Details Card */}
             <Card title="Bank Transfer / LankaQR Payment Instructions" className="mt-6">
+                {!bankPayment.available ? (
+                    <p className="text-sm text-ink-soft">Payments are not open now. Please try again later.</p>
+                ) : (
                 <div className="grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                         <div className="font-bold uppercase text-ink-soft">Bank</div>
@@ -134,6 +138,7 @@ export default function Plans({ profile, quota, plans = [], bankPayment = {}, or
                         <div className="mt-0.5 text-sm font-extrabold text-ink">{bankPayment.branch}</div>
                     </div>
                 </div>
+                )}
             </Card>
 
             {/* Order History */}

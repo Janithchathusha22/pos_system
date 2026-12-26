@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import InvoiceCanvas from '../../Components/InvoiceCanvas';
 import { Button, Card, Checkbox, Field, Input, Select } from '../../Components/ui';
 import InvoiceStudioLayout from '../../Layouts/InvoiceStudioLayout';
+import { findDesign } from '../../lib/invoiceDesign';
 
 export default function Branding({ profile, professions = [], templates = [], headerStyles = [], colorPalettes = [] }) {
     const form = useForm({
@@ -43,12 +44,13 @@ export default function Branding({ profile, professions = [], templates = [], he
 
     const previewBranding = useMemo(() => ({
         ...data,
+        design: findDesign(templates, data.template),
         logo_path: profile.logo_path,
         header_image_path: profile.header_image_path,
         signature_image_path: profile.signature_image_path,
         terms: data.default_terms,
         footer: data.default_footer,
-    }), [data, profile.logo_path, profile.header_image_path, profile.signature_image_path]);
+    }), [data, templates, profile.logo_path, profile.header_image_path, profile.signature_image_path]);
 
     return (
         <>

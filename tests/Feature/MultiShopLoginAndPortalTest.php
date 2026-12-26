@@ -88,6 +88,7 @@ class MultiShopLoginAndPortalTest extends TestCase
                 'shop_name' => 'Second Rent A Car',
                 'industry' => 'vehicle',
                 'locale' => 'en',
+                'phone' => '0771234567',
                 'owner_name' => 'Dilini Vehicle',
                 'email' => 'dilini@secondauto.lk',
                 'password' => 'password123',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Services\AuditLogger;
+use App\Services\InvoiceStudio\InvoiceDesignCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -19,13 +20,15 @@ use Inertia\Response;
  */
 class ShopController extends Controller
 {
+    public function __construct(private readonly InvoiceDesignCatalog $designs) {}
+
     public function invoiceCustomizer(Request $request): Response
     {
         $this->ensureInvoiceSettingsColumn();
 
         return Inertia::render('Settings/InvoiceCustomizer', [
             'settings' => $request->user()->tenant,
-            'invoiceTemplates' => array_values(config('invoice_plans.templates', [])),
+            'invoiceTemplates' => $this->designs->templatesFor($request->user()),
             'invoiceHeaderStyles' => array_values(config('invoice_plans.header_styles', [])),
             'invoiceColorPalettes' => config('invoice_plans.color_palettes', []),
         ]);
@@ -47,7 +50,7 @@ class ShopController extends Controller
             'invoice_settings.address' => ['nullable', 'string', 'max:240'],
             'invoice_settings.email' => ['nullable', 'string', 'max:120'],
             'invoice_settings.layout' => ['nullable', Rule::in(['thermal_80', 'thermal_58', 'a4'])],
-            'invoice_settings.template' => ['nullable', Rule::in(['classic', 'modern', 'studio', 'minimal', 'bold'])],
+            'invoice_settings.template' => ['nullable', $this->designs->templateRule($request->user(), $request->user()->tenant->invoice_settings['template'] ?? null)],
             'invoice_settings.header_style' => ['nullable', Rule::in(['solid', 'soft', 'dark', 'minimal'])],
             'invoice_settings.accent_color' => ['nullable', 'string', 'max:20'],
             'invoice_settings.secondary_color' => ['nullable', 'string', 'max:20'],
@@ -104,10 +107,10 @@ class ShopController extends Controller
 
         return Inertia::render('Settings/Shop', [
             'settings' => $request->user()->tenant,
-            'featureLabels' => config('industries.features'),
+            'featureLabels' => collect(config('industries.features'))->except($request->user()->tenant->blocked_features ?? []),
             'industries' => array_keys(config('industries.presets')),
             'dbDriver' => config('database.default'),
-            'invoiceTemplates' => array_values(config('invoice_plans.templates', [])),
+            'invoiceTemplates' => $this->designs->templatesFor($request->user()),
             'invoiceHeaderStyles' => array_values(config('invoice_plans.header_styles', [])),
             'invoiceColorPalettes' => config('invoice_plans.color_palettes', []),
         ]);
@@ -138,7 +141,7 @@ class ShopController extends Controller
             'invoice_settings.address' => ['nullable', 'string', 'max:240'],
             'invoice_settings.email' => ['nullable', 'string', 'max:120'],
             'invoice_settings.layout' => ['nullable', Rule::in(['thermal_80', 'thermal_58', 'a4'])],
-            'invoice_settings.template' => ['nullable', Rule::in(['classic', 'modern', 'studio', 'minimal', 'bold'])],
+            'invoice_settings.template' => ['nullable', $this->designs->templateRule($request->user(), $request->user()->tenant->invoice_settings['template'] ?? null)],
             'invoice_settings.header_style' => ['nullable', Rule::in(['solid', 'soft', 'dark', 'minimal'])],
             'invoice_settings.accent_color' => ['nullable', 'string', 'max:20'],
             'invoice_settings.secondary_color' => ['nullable', 'string', 'max:20'],
@@ -155,6 +158,10 @@ class ShopController extends Controller
         ]);
 
         $tenant = $request->user()->tenant;
+        if (isset($data['features'])) {
+            // Functions removed by the super admin cannot be turned back on by the owner.
+            $data['features'] = array_values(array_diff($data['features'], $tenant->blocked_features ?? []));
+        }
         $existingInv = $tenant->invoice_settings ?? [];
         if (isset($data['invoice_settings']) && is_array($data['invoice_settings'])) {
             // Preserve uploaded image paths so saving text settings never wipes them.

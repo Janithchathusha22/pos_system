@@ -71,9 +71,11 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         $loggedUser = Auth::user();
-        $target = ($loggedUser && $loggedUser->tenant_id === null && ! $loggedUser->isSuperAdmin())
-            ? route('invoice-studio.index')
-            : route('dashboard');
+        $target = match (true) {
+            $loggedUser?->tenant_id !== null => route('dashboard'),
+            (bool) $loggedUser?->isSuperAdmin() => route('admin.shops.index'),
+            default => route('invoice-studio.index'),
+        };
 
         if ($request->header('X-Inertia')) {
             return Inertia::location($target);

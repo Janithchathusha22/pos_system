@@ -42,7 +42,7 @@ export default function Receipt({ sale, tenant, dictionary, locale, layoutOverri
     const showCustomer = inv.show_customer !== false;
     const showSignature = Boolean(inv.show_signature);
 
-    const methods = { cash: t('Cash'), card: t('Card'), qr: t('QR'), bank: t('Bank'), cheque: t('Cheque'), credit: t('Credit') };
+    const methods = { cash: t('Cash'), card: t('Card'), qr: t('QR'), bank: t('Bank'), cheque: t('Cheque'), credit: t('Credit'), uber_eats: t('uber_eats'), pickme: t('pickme') };
     const areaClass = forPrint ? '' : 'print-area ';
     const footerText = pick(tenant?.receipt_footer, lang);
 
@@ -97,6 +97,7 @@ export default function Receipt({ sale, tenant, dictionary, locale, layoutOverri
                     header_image_path: inv.header_image_path || null,
                     signature_image_path: inv.signature_image_path || null,
                     template: inv.template || 'classic',
+                    design: inv.design || null,
                     primary_color: accent,
                     header_style: inv.header_style || 'solid',
                     bank_details: inv.bank_details || '',

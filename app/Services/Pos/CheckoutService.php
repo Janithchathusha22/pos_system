@@ -48,8 +48,9 @@ class CheckoutService
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  bool  $taxIncluded  prices already contain tax, whatever the shop's own setting is
      */
-    public function checkout(User $user, array $payload, bool $offline = false): Sale
+    public function checkout(User $user, array $payload, bool $offline = false, bool $taxIncluded = false): Sale
     {
         $existing = Sale::withoutGlobalScopes()->where('idempotency_key', $payload['idempotency_key'])->first();
 
@@ -62,7 +63,7 @@ class CheckoutService
         $tenant = $user->tenant;
         $branchId = $user->branch_id;
 
-        return DB::transaction(function () use ($user, $tenant, $branchId, $payload, $offline): Sale {
+        return DB::transaction(function () use ($user, $tenant, $branchId, $payload, $offline, $taxIncluded): Sale {
             $productIds = collect($payload['items'])->pluck('product_id')->filter()->values();
             $products = $productIds->isNotEmpty()
                 ? Product::query()
@@ -107,7 +108,8 @@ class CheckoutService
                 && ($payload['service_charge'] ?? true)
                 && in_array($payload['order_type'] ?? 'retail', ['dine_in', 'retail'], true);
 
-            $totals = $this->taxCalculator->calculate($tenant, $lines, (float) ($payload['discount'] ?? 0), $applyServiceCharge);
+            $taxTenant = $taxIncluded ? (clone $tenant)->forceFill(['prices_include_tax' => true]) : $tenant;
+            $totals = $this->taxCalculator->calculate($taxTenant, $lines, (float) ($payload['discount'] ?? 0), $applyServiceCharge);
 
             $this->enforceDiscountLimit($user, $lines, (float) ($payload['discount'] ?? 0), $payload['discount_pin'] ?? null, $offline);
 
@@ -131,8 +133,9 @@ class CheckoutService
                 'idempotency_key' => $payload['idempotency_key'],
                 'invoice_no' => $this->nextInvoiceNumber($user),
                 'offline_ref' => $payload['offline_ref'] ?? null,
+                'status' => 'completed',
                 'order_type' => $payload['order_type'] ?? 'retail',
-                'locale' => $payload['locale'] ?? $user->locale,
+                'locale' => $payload['locale'] ?? $user->locale ?? $tenant->default_locale ?? 'en',
                 'notes' => $payload['notes'] ?? null,
                 'meter_reading' => $payload['meter_reading'] ?? null,
                 'next_meter_reading' => $payload['next_meter_reading'] ?? null,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\InvoiceStudio;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\InvoiceProfile;
 use App\Models\InvoiceSubscription;
 use App\Models\User;
@@ -24,7 +25,7 @@ class InvoiceStudioAuthController extends Controller
             'professions' => array_values(config('invoice_plans.professions', [])),
             'templates' => array_values(config('invoice_plans.templates', [])),
             'colorPalettes' => config('invoice_plans.color_palettes', []),
-            'bankPayment' => config('invoice_plans.bank_payment', []),
+            'bankPayment' => BankAccount::forBuyers(),
         ]);
     }
 
