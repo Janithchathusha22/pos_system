@@ -5,6 +5,40 @@ import { useT } from '../../lib/i18n';
 export default function Expired() {
     const { t } = useT();
     const { tenant } = usePage().props;
+    const status = tenant?.subscription_status;
+
+    if (status === 'pending' || status === 'rejected') {
+        const waiting = status === 'pending';
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#f3f6f5] p-6">
+                <Head title={t(waiting ? 'Waiting for approval' : 'Sign-up not approved')} />
+                <Card className="w-full max-w-md p-8 text-center">
+                    <h1 className="text-xl font-extrabold text-ink">{t(waiting ? 'Waiting for approval' : 'Sign-up not approved')}</h1>
+                    <p className="mt-2 text-sm text-ink-soft">
+                        <b>{tenant.name}</b>:{' '}
+                        {waiting
+                            ? t('we received your sign-up. You can use the shop as soon as we approve it.')
+                            : t('your sign-up was not approved. Please contact us.')}
+                    </p>
+                    {waiting && (
+                        <p className="mt-3 text-xs text-ink-soft">
+                            {t('Your first manager PIN is 1234. Change it in Settings › Users after approval.')}
+                        </p>
+                    )}
+                    <div className="mt-5 rounded-2xl border border-line bg-paper p-4 text-xs text-ink-soft">
+                        <div>078 335 6601 / 070 427 6212</div>
+                        <div>altix99@gmail.com</div>
+                    </div>
+                    <div className="mt-6 flex justify-center gap-2">
+                        {waiting && <Button onClick={() => router.visit('/dashboard')}>{t('Check again')}</Button>}
+                        <Button variant="secondary" onClick={() => router.post('/logout')}>
+                            {t('Log out')}
+                        </Button>
+                    </div>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-[#f3f6f5] p-6">

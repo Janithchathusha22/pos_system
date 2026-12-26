@@ -582,7 +582,8 @@ export default function Register({ industries, featureLabels }) {
                                 {t('workspace')}
                             </h1>
                             <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100/80">
-                                {t('Select your industry below and we automatically activate the exact billing screens, thermal & A4 templates, and stock controls your business needs.')}
+                                {t('Select your industry below and we automatically activate the exact billing screens, thermal & A4 templates, and stock controls your business needs.')}{' '}
+                                {t('Your shop opens after we approve your sign-up.')}
                             </p>
                         </div>
 
@@ -782,7 +783,7 @@ export default function Register({ industries, featureLabels }) {
                                             onChange={(e) => form.setData('shop_name', e.target.value)}
                                         />
                                     </Field>
-                                    <Field label={t('Phone / WhatsApp')} error={form.errors.phone}>
+                                    <Field label={t('Mobile number')} error={form.errors.phone}>
                                         <Input
                                             className="h-11"
                                             placeholder="0112 345 678 / 077 123 4567"
@@ -918,7 +919,7 @@ export default function Register({ industries, featureLabels }) {
                                         ← {t('Back')}
                                     </Button>
                                     <Button type="submit" size="lg" className="h-12 rounded-full px-8" disabled={form.processing}>
-                                        {form.processing ? t('Creating shop...') : `🚀 ${t('Launch My Shop')}`}
+                                        {form.processing ? t('Creating shop...') : t('Send for approval')}
                                     </Button>
                                 </div>
                             </section>
