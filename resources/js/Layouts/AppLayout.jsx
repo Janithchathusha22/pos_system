@@ -178,6 +178,7 @@ function navigation(t, features, isManager, isOwner) {
             isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
+            isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
         ].filter(Boolean);
     }
@@ -220,6 +221,7 @@ function navigation(t, features, isManager, isOwner) {
             isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
             isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
             isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
+            isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
             isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
         ].filter(Boolean);
     }
@@ -260,8 +262,48 @@ function navigation(t, features, isManager, isOwner) {
         isManager && { label: t('Invoice Customizer'), href: '/settings/invoice-customizer', match: '/settings/invoice-customizer', icon: 'sales' },
         isManager && { label: t('Shop Settings'), href: '/settings/shop', match: '/settings/shop', icon: 'settings' },
         isOwner && { label: t('Owner Audit Trail'), href: '/settings/audit-log', match: '/settings/audit-log', icon: 'shield' },
-        isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
+        isOwner && { label: t('SMS Gateway'), href: '/settings/sms', match: '/settings/sms', icon: 'settings' },
+            isManager && { label: t('Users'), href: '/settings/users', match: '/settings/users', icon: 'users' },
     ].filter(Boolean);
+}
+
+function adminNavigation(t) {
+    return [
+        { label: t('Shops & Subscriptions'), href: '/admin/shops', match: '/admin/shops', icon: 'dashboard' },
+        { label: t('Super Admins'), href: '/admin/admins', match: '/admin/admins', icon: 'users' },
+        { label: t('SMS Gateway'), href: '/admin/sms', match: '/admin/sms', icon: 'settings' },
+        { label: t('Invoice Studio'), href: '/admin/invoice-studio', match: '/admin/invoice-studio', icon: 'sales' },
+    ];
+}
+
+/** Hides links to modules the super admin removed, and section titles left without links. */
+function allowedItems(items, blockedPaths) {
+    const isBlocked = (href) => blockedPaths.some((path) => href === path || href.startsWith(`${path}/`));
+    const visible = items.filter((item) => item.section || !isBlocked(item.href));
+    return visible.filter((item, index) => !item.section || (visible[index + 1] && !visible[index + 1].section));
+}
+
+function ShopBanners({ notices, daysLeft, canDismiss, t }) {
+    return (
+        <>
+            {daysLeft !== null && daysLeft >= 0 && daysLeft <= 5 && (
+                <div className="border-b border-saffron-500/25 bg-saffron-100 px-4 py-2 text-sm font-semibold text-saffron-700 lg:px-6" role="status">
+                    {daysLeft === 0 ? t('Your subscription ends today.') : `${t('Your subscription is ending. Days left')}: ${daysLeft}.`}{' '}
+                    {t('Please complete your monthly payment.')}
+                </div>
+            )}
+            {notices.map((notice) => (
+                <div key={notice.id} className="flex items-start justify-between gap-3 border-b border-danger-600/20 bg-danger-50 px-4 py-2 text-sm text-danger-600 lg:px-6" role="alert">
+                    <span className="whitespace-pre-line font-semibold">{notice.message}</span>
+                    {canDismiss && (
+                        <button type="button" className="shrink-0 text-xs font-bold underline" onClick={() => router.post(`/settings/notices/${notice.id}/dismiss`, {}, { preserveScroll: true })}>
+                            {t('Close')}
+                        </button>
+                    )}
+                </div>
+            ))}
+        </>
+    );
 }
 
 function initialsOf(name) {
@@ -274,12 +316,15 @@ function initialsOf(name) {
 }
 
 export default function AppLayout({ children, fullBleed = false }) {
-    const { auth, tenant, branch, branches, flash, url } = { ...usePage().props, url: usePage().url };
+    const { auth, tenant, branch, branches, flash, blockedPaths = [], subscriptionDaysLeft = null, notices = [], url } = { ...usePage().props, url: usePage().url };
     const { t } = useT();
     const [menuOpen, setMenuOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [toast, setToast] = useState(null);
-    const items = navigation(t, tenant?.features ?? [], auth?.user?.is_manager, auth?.user?.is_owner);
+    const isPlatformAdmin = Boolean(auth?.user?.is_super_admin && !auth?.user?.has_shop);
+    const items = isPlatformAdmin
+        ? adminNavigation(t)
+        : allowedItems(navigation(t, tenant?.features ?? [], auth?.user?.is_manager, auth?.user?.is_owner), blockedPaths);
     const path = url.split('?')[0];
 
     useEffect(() => {
@@ -355,10 +400,10 @@ export default function AppLayout({ children, fullBleed = false }) {
                         </span>
                         <div className="min-w-0">
                             <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-600">ALTRIX POS</div>
-                            <div className="truncate text-sm font-extrabold text-ink">{tenant?.name}</div>
+                            <div className="truncate text-sm font-extrabold text-ink">{tenant?.name ?? t('Super Admin')}</div>
                         </div>
                     </div>
-                    {industryLabel && (
+                    {industryLabel && !isPlatformAdmin && (
                         <div className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ring-1 ring-inset ${industryTheme.pill}`}>
                             <span className={`size-1.5 rounded-full ${industryTheme.dot}`} />
                             {industryLabel}
@@ -394,7 +439,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                 </nav>
 
                 <div className="space-y-1.5 border-t border-line/70 p-3">
-                    {(auth?.user?.is_super_admin || auth?.user?.is_owner) && (
+                    {auth?.user?.is_super_admin && !isPlatformAdmin && (
                         <Link
                             href="/admin/shops"
                             className={`flex w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 px-3 py-1.5 text-xs font-bold transition ${
@@ -448,7 +493,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                         <kbd className="hidden rounded bg-white px-1 font-mono text-[9px] text-ink-soft ring-1 ring-line md:inline">Alt+←</kbd>
                     </button>
 
-                    {branches?.length > 1 ? (
+                    {isPlatformAdmin ? null : branches?.length > 1 ? (
                         <select
                             value={branch?.id ?? ''}
                             onChange={(event) => router.post('/branch', { branch_id: event.target.value })}
@@ -468,7 +513,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                         </span>
                     )}
 
-                    {path !== '/pos' && (
+                    {path !== '/pos' && !isPlatformAdmin && (
                         <Link
                             href="/pos"
                             className={`hidden items-center gap-1.5 rounded-full bg-gradient-to-r ${industryTheme.gradient} px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-110 sm:inline-flex`}
@@ -480,7 +525,7 @@ export default function AppLayout({ children, fullBleed = false }) {
 
                     {/* Industry Quick Shortcuts for Cashiers */}
                     <div className="hidden items-center gap-1.5 xl:flex">
-                        {industryTheme.shortcuts
+                        {(isPlatformAdmin ? [] : allowedItems(industryTheme.shortcuts, blockedPaths))
                             .filter((sc) => path !== sc.href)
                             .slice(0, 3)
                             .map((sc) => (
@@ -522,6 +567,7 @@ export default function AppLayout({ children, fullBleed = false }) {
                         </button>
                     </div>
                 </header>
+                <ShopBanners notices={notices} daysLeft={subscriptionDaysLeft} canDismiss={auth?.user?.is_manager} t={t} />
                 <main className={fullBleed ? 'min-w-0 flex-1 overflow-hidden' : 'mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6'}>{children}</main>
             </div>
 

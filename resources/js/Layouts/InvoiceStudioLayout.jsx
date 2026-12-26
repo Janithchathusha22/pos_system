@@ -30,7 +30,7 @@ export default function InvoiceStudioLayout({ children }) {
         router.post('/logout', {}, { onFinish: () => setLoggingOut(false) });
     };
 
-    const isSuperAdmin = Boolean(auth?.user?.is_super_admin || (auth?.user?.is_owner && auth?.user?.has_shop));
+    const isSuperAdmin = Boolean(auth?.user?.is_super_admin);
     const navItems = [
         { label: 'Dashboard', href: '/invoice-studio', match: '/invoice-studio', exact: true, icon: '📋' },
         { label: 'New Invoice', href: '/invoice-studio/create', match: '/invoice-studio/create', icon: '✨' },
