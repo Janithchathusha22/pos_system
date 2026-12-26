@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BankAccountController;
 use App\Http\Controllers\Admin\InvoiceStudioAdminController;
 use App\Http\Controllers\Admin\SuperAdminController;
 use App\Http\Controllers\Admin\SuperAdminUserController;
@@ -123,6 +124,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/sms', [SuperAdminController::class, 'sms'])->name('sms.index');
         Route::put('/sms', [SuperAdminController::class, 'updatePlatformGateway'])->name('sms.update');
         Route::post('/sms/test', [SuperAdminController::class, 'testPlatformGateway'])->name('sms.test')->middleware('throttle:10,1');
+
+        Route::get('/bank-account', [BankAccountController::class, 'edit'])->name('bank-account.edit');
+        Route::put('/bank-account', [BankAccountController::class, 'update'])->name('bank-account.update');
+        Route::post('/bank-account/publish', [BankAccountController::class, 'publish'])->name('bank-account.publish');
 
         Route::get('/invoice-studio', [InvoiceStudioAdminController::class, 'index'])->name('invoice-studio.index');
         Route::post('/invoice-studio/orders/{order}/approve', [InvoiceStudioAdminController::class, 'approveOrder'])->name('invoice-studio.orders.approve');

@@ -272,6 +272,7 @@ function adminNavigation(t) {
         { label: t('Shops & Subscriptions'), href: '/admin/shops', match: '/admin/shops', icon: 'dashboard' },
         { label: t('Super Admins'), href: '/admin/admins', match: '/admin/admins', icon: 'users' },
         { label: t('SMS Gateway'), href: '/admin/sms', match: '/admin/sms', icon: 'settings' },
+        { label: t('Bank Account'), href: '/admin/bank-account', match: '/admin/bank-account', icon: 'sales' },
         { label: t('Invoice Studio'), href: '/admin/invoice-studio', match: '/admin/invoice-studio', icon: 'sales' },
     ];
 }
