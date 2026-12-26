@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Branch;
+use App\Models\DeliveryConnection;
 use App\Models\TenantNotice;
 use App\Models\User;
 use App\Services\InvoiceStudio\InvoiceDesignCatalog;
@@ -55,6 +56,7 @@ class HandleInertiaRequests extends Middleware
                 'pharmacy_license_no', 'receipt_width', 'logo_path', 'invoice_settings', 'default_locale',
             ]), 'features' => $tenant->effectiveFeatures(), 'invoice_settings' => $this->invoiceSettings($user)] : null,
             'blockedPaths' => $tenant?->blockedPaths() ?? [],
+            'deliveryPlatforms' => DeliveryConnection::platformsFor($user),
             'subscriptionDaysLeft' => $tenant?->subscriptionDaysLeft(),
             'notices' => fn () => $tenant
                 ? TenantNotice::where('tenant_id', $tenant->id)->whereNull('dismissed_at')->latest('id')->limit(3)->get(['id', 'message'])

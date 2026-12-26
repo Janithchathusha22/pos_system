@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Events\SaleCompleted;
+use App\Models\DeliveryPlatform;
 use App\Models\Product;
 use App\Services\Ops\KitchenService;
 
@@ -18,7 +19,8 @@ class CreateKitchenTicketForSale
     {
         $sale = $event->sale;
 
-        if ($sale->restaurant_table_id !== null || ! $sale->tenant?->hasFeature('kitchen')) {
+        // Uber Eats and PickMe orders already sent their own ticket when they were accepted.
+        if (isset(DeliveryPlatform::NAMES[$sale->order_type]) || $sale->restaurant_table_id !== null || ! $sale->tenant?->hasFeature('kitchen')) {
             return;
         }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\BankAccountController;
+use App\Http\Controllers\Admin\DeliveryPlatformController;
 use App\Http\Controllers\Admin\InvoiceDesignController;
 use App\Http\Controllers\Admin\InvoiceStudioAdminController;
 use App\Http\Controllers\Admin\SuperAdminController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Computer\PcBuilderController;
 use App\Http\Controllers\Computer\RepairJobController;
 use App\Http\Controllers\Computer\WarrantyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Delivery\OnlineOrderController;
 use App\Http\Controllers\Finance\ChequeController;
 use App\Http\Controllers\Finance\DuesController;
 use App\Http\Controllers\Finance\ExpenseController;
@@ -127,6 +129,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/sms', [SuperAdminController::class, 'updatePlatformGateway'])->name('sms.update');
         Route::post('/sms/test', [SuperAdminController::class, 'testPlatformGateway'])->name('sms.test')->middleware('throttle:10,1');
 
+        Route::get('/delivery', [DeliveryPlatformController::class, 'index'])->name('delivery.index');
+        Route::put('/delivery/uber', [DeliveryPlatformController::class, 'updateUber'])->name('delivery.uber.update');
+        Route::post('/delivery/uber/test', [DeliveryPlatformController::class, 'testUber'])->name('delivery.uber.test')->middleware('throttle:10,1');
+        Route::post('/delivery/connections', [DeliveryPlatformController::class, 'storeConnection'])->name('delivery.connections.store');
+        Route::put('/delivery/connections/{connection}', [DeliveryPlatformController::class, 'updateConnection'])->name('delivery.connections.update');
+
         Route::get('/bank-account', [BankAccountController::class, 'edit'])->name('bank-account.edit');
         Route::put('/bank-account', [BankAccountController::class, 'update'])->name('bank-account.update');
         Route::post('/bank-account/publish', [BankAccountController::class, 'publish'])->name('bank-account.publish');
@@ -190,6 +198,17 @@ Route::middleware(['auth', 'shop', 'subscription', 'modules'])->group(function (
         Route::get('/', [ManufacturingController::class, 'index'])->name('index');
         Route::post('/bom', [ManufacturingController::class, 'saveBom'])->name('bom.save');
         Route::post('/build', [ManufacturingController::class, 'build'])->name('build');
+    });
+
+    /* ---------------- Uber Eats & PickMe Food orders ---------------- */
+    Route::prefix('online-orders')->name('online-orders.')->group(function () {
+        Route::get('/', [OnlineOrderController::class, 'index'])->name('index');
+        Route::get('/count', [OnlineOrderController::class, 'count'])->name('count');
+        Route::post('/', [OnlineOrderController::class, 'store'])->name('store');
+        Route::post('/{order}/accept', [OnlineOrderController::class, 'accept'])->name('accept');
+        Route::post('/{order}/reject', [OnlineOrderController::class, 'reject'])->name('reject');
+        Route::post('/{order}/bill', [OnlineOrderController::class, 'bill'])->name('bill');
+        Route::post('/{order}/status', [OnlineOrderController::class, 'advance'])->name('status');
     });
 
     /* ---------------- Shipping & Delivery Dispatch module ---------------- */
