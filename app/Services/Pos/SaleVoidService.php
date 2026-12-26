@@ -32,7 +32,7 @@ class SaleVoidService
             throw ValidationException::withMessages(['pin' => __('Invalid manager PIN.')]);
         }
 
-        return DB::transaction(function () use ($sale, $approver, $reason): Sale {
+        return DB::transaction(function () use ($sale, $approver, $reason, $requestedBy): Sale {
             $sale->update([
                 'status' => 'voided',
                 'voided_by' => $approver->id,
